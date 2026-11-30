@@ -78,6 +78,16 @@ Root causes of the non-obvious problems hit while building the plugin, so they a
   `a.addOnDisposeCallback is not a function`, yt-dlp/ejs#79), every **Play with your account**
   lookup came back "Requested format is not available" while signed-out ones played. Such a
   failure now retries signed out and skips the account for 30 minutes (`m_resolve`).
+- **The worker's yt-dlp never upgrades by itself.** bin/ytm syncs the uv environment only when the
+  dependency block changes, so an unpinned `yt-dlp[default]` stayed at the version of the first
+  sync (2026.10.26) while YouTube moved on. yt-dlp 2026.11.23 solves player `b485e332` (it fetches
+  the `tv` player variant) with the same ejs 0.8.0. Raise the `yt-dlp[default]>=` floor in
+  `backend/ytm.py` to roll an install forward.
+- **The account skip must outlast the worker.** The worker idles out after 3 minutes, shorter than
+  a song, so the 30-minute skip in memory reset every track: each song tried the account (two
+  failed lookups) before playing signed out, and the extra lookups ran into 429s that left songs
+  unplayed. The failure is kept in `~/.cache/omarchy-ytmusic/account-streams-failed.json` with the
+  session's tag; a new worker with the same session honours it.
 
 - **Edits read back late.** After subscribe, unsubscribe or saving a playlist, a fresh read can
   show the old state for 3 to 8 seconds. The shell keeps the user's intent in memory (Store maps)

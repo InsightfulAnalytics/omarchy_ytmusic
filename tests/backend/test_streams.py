@@ -230,7 +230,7 @@ def test_a_failing_account_lookup_plays_signed_out_for_a_while(monkeypatch):
     worker = signed_in_worker(resolver)
     worker.settings = {"streamAccount": True}
     clock = [1000.0]
-    monkeypatch.setattr(ytm.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(ytm.time, "time", lambda: clock[0])
     assert ask_stream(worker)["result"]["account"] is False
     assert resolver.asked == [True, False], "the account first, then signed out"
     assert ask_stream(worker)["ok"] and resolver.asked[2:] == [False], "no account try while it is failing"
@@ -238,6 +238,23 @@ def test_a_failing_account_lookup_plays_signed_out_for_a_while(monkeypatch):
     ask_stream(worker)
     assert resolver.asked[3:] == [True, False], "the account is tried again later"
     assert worker.account_streams_down(), "and skipped again after failing again"
+
+
+def test_the_account_skip_outlasts_the_worker_for_the_same_session(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(ytm.time, "time", lambda: clock[0])
+    worker = signed_in_worker(AccountBrokenResolver(NO_FORMAT))
+    worker.settings = {"streamAccount": True}
+    ask_stream(worker)
+    # The worker idles out between songs; the next one loads the same session.
+    later = signed_in_worker(AccountBrokenResolver(NO_FORMAT))
+    clock[0] += 300
+    assert later.remembered_account_failure() == 1000.0
+    other = ytm.Worker(object(), "ok", resolver=AccountBrokenResolver(NO_FORMAT))
+    other.cookies = cookie_set(sapisid="another")
+    assert other.remembered_account_failure() is None, "another session gets its own try"
+    clock[0] += ytm.ACCOUNT_RETRY_SECS
+    assert later.remembered_account_failure() is None, "and the account is tried again later"
 
 
 def test_an_upload_never_falls_back_to_signed_out():

@@ -3,7 +3,7 @@
 # requires-python = ">=3.12"
 # dependencies = [
 #   "ytmusicapi==1.12.2",
-#   "yt-dlp[default]",
+#   "yt-dlp[default]>=2026.11.23",
 #   "secretstorage",
 # ]
 # ///
@@ -284,7 +284,7 @@ def m_resolve(worker, params):
     except streams.StreamError as exc:
         raise WorkerError(first.code, first.message, first.retryable) from exc
     norm.log(f"account lookup failed ({first.message[:120]}); playing signed out for a while")
-    worker.account_streams_failed = time.monotonic()
+    worker.note_account_streams_failed()
     return result
 
 
@@ -293,6 +293,13 @@ def m_resolve(worker, params):
 # (the account is what gets past that) or NETWORK (signed out fails too).
 ACCOUNT_FALLBACK_CODES = ("NOT_FOUND", "UPSTREAM")
 ACCOUNT_RETRY_SECS = 30 * 60
+
+
+def account_failure_path():
+    """Where the last failed Play with your account lookup is remembered: the
+    worker idles out between songs (Backend.qml, 3 minutes), long before
+    ACCOUNT_RETRY_SECS, and a new worker must not try the account again."""
+    return caches.cache_root() / "account-streams-failed.json"
 
 
 def m_rate(worker, params):
@@ -532,7 +539,8 @@ class Worker:
         # get (in memory; it is never given the file).
         self.cookies = None
         # When a Play with your account lookup last failed where a signed-out
-        # one worked (time.monotonic(); None: never), see m_resolve.
+        # one worked (time.time(); None: never), see m_resolve. load() reads
+        # it back for the same session from account_failure_path().
         self.account_streams_failed = None
         # Your channel's id, from the account menu verify_session reads
         # (None when it links none; ytm_users.myChannel), and whether that
@@ -551,8 +559,34 @@ class Worker:
         """Whether Play with your account lookups are being skipped (m_resolve)."""
         if self.account_streams_failed is None:
             return False
-        now = time.monotonic() if now is None else now
-        return now - self.account_streams_failed < ACCOUNT_RETRY_SECS
+        now = time.time() if now is None else now
+        return 0 <= now - self.account_streams_failed < ACCOUNT_RETRY_SECS
+
+    def note_account_streams_failed(self):
+        """Skip the account's lookups for ACCOUNT_RETRY_SECS, in this worker
+        and the next ones while the session is the same."""
+        now = time.time()
+        self.account_streams_failed = now
+        tag = self.cookies.tag if self.cookies is not None else ""
+        try:
+            caches.private_dir(caches.cache_root())
+            caches.write_private(account_failure_path(), json.dumps({"at": now, "session": tag}).encode())
+        except OSError as exc:
+            norm.log(f"could not remember the account lookup failure: {type(exc).__name__}")
+
+    def remembered_account_failure(self):
+        """The time a lookup with this session's cookies last failed, when it
+        was within ACCOUNT_RETRY_SECS; else None (another session gets its own
+        try)."""
+        try:
+            data = json.loads(account_failure_path().read_text())
+        except (OSError, ValueError):
+            return None
+        at = data.get("at") if isinstance(data, dict) else None
+        tag = self.cookies.tag if self.cookies is not None else None
+        if not isinstance(at, (int, float)) or isinstance(at, bool) or tag is None or data.get("session") != tag:
+            return None
+        return float(at) if 0 <= time.time() - at < ACCOUNT_RETRY_SECS else None
 
     def resolver(self):
         # Asked for from the streams lane and the main thread (warm-up).
@@ -669,7 +703,9 @@ class Worker:
             self.built_with = self.client_settings()
             self.verified = False
             self.own_channel, self.own_channel_known = None, False  # the new client's account menu names it
-            self.account_streams_failed = None  # a new session's lookups get their own try
+            # A new session's lookups get their own try; the same session's
+            # failure holds across worker restarts.
+            self.account_streams_failed = self.remembered_account_failure()
             self.generation += 1
         # A new session or identity: stream lookups must not keep the old cookies.
         forget = getattr(self._resolver, "forget_account", None)
