@@ -70,6 +70,26 @@ def test_expired_session_is_detected_by_account_lookup(config_dir):
     assert call(worker, "search", query="x", filter="songs")["ok"]  # signed-out features keep working
 
 
+def test_expired_browser_session_is_renewed_once(monkeypatch):
+    fakes = [FakeYT(get_account_info=KeyError("header")), FakeYT(get_account_info={"accountName": "x"},
+                                                                  get_library_playlists=[])]
+    renewals = []
+    monkeypatch.setattr(ytm.auth, "renew_from_browser", lambda: renewals.append(1) or True)
+    worker = ytm.Worker(fakes[0], "ok")
+    monkeypatch.setattr(worker, "load", lambda: setattr(worker, "yt", fakes[1]) or setattr(worker, "generation", 1))
+    assert call(worker, "libraryPlaylists")["ok"]
+    assert worker.auth == "ok" and renewals == [1]
+
+
+def test_a_session_the_browser_cannot_renew_expires(monkeypatch):
+    renewals = []
+    monkeypatch.setattr(ytm.auth, "renew_from_browser", lambda: renewals.append(1) or True)
+    worker = ytm.Worker(FakeYT(get_account_info=KeyError("header")), "ok")
+    monkeypatch.setattr(worker, "load", lambda: setattr(worker, "generation", worker.generation + 1))
+    assert call(worker, "libraryPlaylists")["error"]["code"] == "AUTH_EXPIRED"
+    assert worker.auth == "expired" and renewals == [1], "renewed once, then expired"
+
+
 def test_offline_verification_does_not_mark_expired():
     worker = ytm.Worker(FakeYT(get_account_info=requests.exceptions.ConnectionError("down")), "ok")
     assert call(worker, "libraryPlaylists")["error"]["code"] == "NETWORK"

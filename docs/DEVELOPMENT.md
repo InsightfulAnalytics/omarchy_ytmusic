@@ -773,7 +773,14 @@ minutes), `UPSTREAM` (unexpected response; ytmusicapi may need an update),
 
 An expired session doesn't fail cleanly at YouTube (the library just comes
 back empty), so the worker checks the account once before the first library
-call and reports `AUTH_EXPIRED` if that lookup fails.
+call and reports `AUTH_EXPIRED` if that lookup fails. A session signed in
+from a browser goes stale within hours, because Google rotates its
+short-lived cookies (`*PSIDTS`, `*SIDCC`) as the browser browses. Before
+marking it expired, the worker copies the browser's current cookies into
+`browser.json` and `cookies.txt` once, if the browser still holds the same
+sign-in (same session tag), and checks again
+(`ytm_auth.renew_from_browser`). The identity, the account choice and the
+cache stay.
 
 ## Platform facts
 
