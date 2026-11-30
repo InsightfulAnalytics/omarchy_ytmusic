@@ -24,7 +24,7 @@ checks the manifest the way the plugin installer does.
 | `BarWidget.qml` | Bar icon / now-playing, one per monitor; loads and unloads the panel |
 | `Panel.qml` | The dropdown (Omarchy `KeyboardPanel`): now playing + queue, keyboard control |
 | `Store.qml` | Last searches, the Explore page (30 min), recently opened pages (8, 5 min, Moods & genres a day, at most 10,000 items each), the Library chips' lists (5 min, at most 10,000 items each; a list that reaches its cap says so), Home's feed per chip (4 chips, 10 min, at most 40 shelves each), the songs' now contexts (20, 10 min) and lyrics (the 20 last shown, 30 min), swept every minute, shared by all panels and kept across panel unloads |
-| `components/` | `NowPlayingView`, `QueueView` (with the pane chip), `LyricsView`, `RelatedView`, `SearchView`, `LibraryView`, `HomeView`, `ExploreView`, `CollectionView`, `PlaylistPicker`, `PlaylistEditor`, `ItemMenu` (row menu, chooser, key help), `SignInCard`, `ResultList`, `TrackRow`, `CollectionRow`, `CoverArt`, `ConfirmGate`, `ExplicitBadge` |
+| `components/` | `NowPlayingView`, `QueueView` (with the pane chip), `LyricsView`, `RelatedView`, `SearchView`, `LibraryView`, `HomeView`, `ExploreView`, `CollectionView`, `PlaylistPicker`, `PlaylistEditor`, `ItemMenu` (row menu, chooser, key help), `SignInCard`, `ResultList`, `WheelScroll` (the mouse wheel at twice Qt's step), `TrackRow`, `CollectionRow`, `CoverArt`, `ConfirmGate`, `ExplicitBadge` |
 | `bin/ytm-mpv` | Starts/stops the detached mpv player (systemd user unit), with `--ytdl=no` (mpv runs no yt-dlp and holds no cookies); `cookies` removes the copy older versions kept |
 | `mpv/ytm-idle.lua` | Quits mpv after it has idled or been paused too long |
 | `mpv/ytm-streams.lua` | Plays the streams the worker resolved (`user-data/ytm/streams`); a track with none holds its load and asks the shell (`user-data/ytm/want`) |
@@ -54,7 +54,7 @@ checks the manifest the way the plugin installer does.
 | `backend/ytm_cache.py` | Response cache (schema-prefixed, cursor-free) and cover thumbnails |
 | `backend/ytm_streams.py` | Stream URLs through in-process yt-dlp (signed out, or with the account) at the audio quality set, with YouTube's loudness for levelling |
 | `bin/ytm` | CLI wrapper (`uv run --script backend/ytm.py`, no bytecode) |
-| `scripts/test.sh` | Fixture secrets check + node + pytest, without caches |
+| `scripts/test.sh` | Fixture secrets check + node + QML (`tests/qml`, offscreen) + pytest, without caches |
 | `scripts/mem.sh` | PSS report: shell, mpv unit, worker |
 | `tests/` | Backend tests and anonymous recorded fixtures |
 

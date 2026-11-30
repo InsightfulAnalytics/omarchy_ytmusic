@@ -215,6 +215,8 @@ ListView {
   spacing: Style.space(2)
   model: root._shown
 
+  WheelScroll { view: root }
+
   ScrollBar.vertical: ScrollBar {
     policy: ScrollBar.AsNeeded
   }

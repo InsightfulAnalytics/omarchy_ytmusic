@@ -157,6 +157,11 @@ Item {
 
     onMovementStarted: root._manualAt = Date.now()
 
+    WheelScroll {
+      view: lineList
+      onScrolled: root._manualAt = Date.now()
+    }
+
     // A drag on the bar moves contentY without a movement signal: its press
     // and its release count as scrolling by hand.
     ScrollBar.vertical: ScrollBar {
@@ -202,6 +207,8 @@ Item {
     boundsBehavior: Flickable.StopAtBounds
     contentWidth: width
     contentHeight: plainText.implicitHeight
+
+    WheelScroll { view: plainView }
 
     ScrollBar.vertical: ScrollBar {
       policy: ScrollBar.AsNeeded

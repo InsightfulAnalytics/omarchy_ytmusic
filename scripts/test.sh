@@ -25,6 +25,14 @@ if (( ${#js_tests[@]} > 0 )); then
   node --test "${js_tests[@]}"
 fi
 
+echo "== qmltestrunner (tests/qml)"
+qmltest=$(command -v qmltestrunner6 || command -v qmltestrunner || echo /usr/lib/qt6/bin/qmltestrunner)
+if [[ -x "$qmltest" ]]; then
+  QT_QPA_PLATFORM=offscreen "$qmltest" -input tests/qml
+else
+  echo "skipped: no qmltestrunner (qt6-declarative)"
+fi
+
 echo "== pytest"
 uv run --quiet --no-project --with pytest --with ytmusicapi==1.12.2 --with secretstorage \
   pytest -p no:cacheprovider -q tests/backend "$@"
