@@ -1,7 +1,7 @@
 import QtQuick
 
-// The mouse wheel for a Flickable: `factor` times as far a notch as Qt's own
-// step (QStyleHints.wheelScrollLines x 24 px, 72 px by default), so 144 px.
+// The mouse wheel for a Flickable: `step` px a notch, against Qt's own
+// QStyleHints.wheelScrollLines x 24 px (72 px by default), which felt slow.
 // Each notch moves on from where the last one was heading and eases there;
 // the ends hold, as StopAtBounds does. Declare it inside the Flickable, which
 // takes it as its own handler. A touchpad's scroll is synthesized by the
@@ -10,13 +10,11 @@ WheelHandler {
   id: handler
 
   required property Flickable view
-  property real factor: 2
+  property real step: 250
 
   // After each notch that moved the view (LyricsView counts it as a scroll
   // by hand).
   signal scrolled()
-
-  readonly property real step: Application.styleHints.wheelScrollLines * 24 * factor
 
   target: null
   acceptedDevices: PointerDevice.Mouse

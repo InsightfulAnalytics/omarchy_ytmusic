@@ -2,8 +2,8 @@ import QtQuick
 import QtTest
 import "../../components"
 
-// A mouse wheel notch scrolls a list twice as far with WheelScroll as Qt's
-// own Flickable wheel handling does.
+// A mouse wheel notch scrolls a list WheelScroll's 250 px, against the 72 px
+// of Qt's own Flickable wheel handling.
 Item {
   width: 300
   height: 300
@@ -35,11 +35,11 @@ Item {
       return list.contentY
     }
 
-    function test_twiceAsFar() {
+    function test_stepPerNotch() {
       var qt = notch(plain)
       var ours = notch(doubled)
-      verify(qt > 0)
-      fuzzyCompare(ours, 2 * qt, 2)
+      fuzzyCompare(qt, 72, 2)
+      fuzzyCompare(ours, 250, 2)
     }
 
     function test_stopsAtEnds() {
