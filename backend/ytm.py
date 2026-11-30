@@ -756,11 +756,13 @@ class Worker:
             norm.log(f"cache update failed: {exc}")
         return rebuilt
 
-    def verify_session(self):
+    def verify_session(self, renewed=False):
         """Check once per worker that YouTube still accepts the saved session.
 
         An expired session doesn't fail cleanly: the library comes back empty
         and other calls fail to parse. The account lookup fails fast (~0.1 s).
+        A session signed in from a browser is first renewed from it, once
+        (ytm_auth.renew_from_browser).
         """
         if self.auth != "ok" or self.verified:
             return
@@ -777,8 +779,12 @@ class Worker:
             error = classify(exc)
             if error.retryable:
                 raise error from exc  # offline or rate limited: can't tell, don't mark expired
-            if generation == self.generation:
-                self.auth = "expired"
+            if generation != self.generation:
+                return
+            if not renewed and auth.renew_from_browser():
+                self.load()
+                return self.verify_session(renewed=True)
+            self.auth = "expired"
             return
         if generation != self.generation:
             return

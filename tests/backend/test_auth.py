@@ -320,3 +320,57 @@ def test_saved_auth_user_reads_the_session_index(config_dir):
     (config_dir / "browser.json").write_text("{broken")
     assert auth.saved_auth_user() == 0
     assert auth.session_auth_user(KwargsClient("p")) == 0 and auth.session_auth_user(object()) == 0
+
+
+def _signed_in_from_browser(config_dir, cookie, method="browser:chromium"):
+    config_dir.mkdir(parents=True, exist_ok=True)
+    (config_dir / "browser.json").write_text(json.dumps({"cookie": cookie, "x-goog-authuser": "1",
+                                                         "x-goog-visitor-id": "V"}))
+    (config_dir / "account.json").write_text(json.dumps({"name": "N", "method": method}))
+    (config_dir / "identity.json").write_text(json.dumps({"pageId": "123"}))
+
+
+def _browser_jar(*pairs):
+    def extractor(browser, profile, logger, keyring):
+        return [SimpleNamespace(domain=".youtube.com", name=n, value=v, path="/", secure=True, expires=0)
+                for n, v in pairs]
+
+    return extractor
+
+
+def test_renew_copies_the_browsers_rotated_cookies(config_dir, monkeypatch, tmp_path):
+    monkeypatch.setattr(auth, "CHROMIUM_PROFILES", (tmp_path,))
+    (tmp_path / "Cookies").write_text("")
+    _signed_in_from_browser(config_dir, "__Secure-3PAPISID=same; __Secure-1PSIDTS=old")
+    fresh = _browser_jar(("__Secure-3PAPISID", "same"), ("__Secure-1PSIDTS", "new"))
+    assert auth.renew_from_browser(extractor=fresh) is True
+    saved = json.loads((config_dir / "browser.json").read_text())
+    assert saved["cookie"] == "__Secure-3PAPISID=same; __Secure-1PSIDTS=new"
+    assert saved["x-goog-authuser"] == "1" and saved["x-goog-visitor-id"] == "V"
+    assert "\t__Secure-1PSIDTS\tnew" in (config_dir / "cookies.txt").read_text()
+    assert (config_dir / "identity.json").exists(), "the same sign-in keeps its identity"
+
+
+def test_renew_never_switches_to_another_sign_in(config_dir, monkeypatch, tmp_path):
+    monkeypatch.setattr(auth, "CHROMIUM_PROFILES", (tmp_path,))
+    (tmp_path / "Cookies").write_text("")
+    _signed_in_from_browser(config_dir, "__Secure-3PAPISID=mine; __Secure-1PSIDTS=old")
+    other = _browser_jar(("__Secure-3PAPISID", "theirs"), ("__Secure-1PSIDTS", "new"))
+    assert auth.renew_from_browser(extractor=other) is False
+    assert "mine" in json.loads((config_dir / "browser.json").read_text())["cookie"]
+
+
+def test_renew_needs_a_browser_sign_in(config_dir):
+    _signed_in_from_browser(config_dir, "__Secure-3PAPISID=same", method="headers")
+
+    def extractor(*args, **kwargs):
+        raise AssertionError("a pasted session is never read from a browser")
+
+    assert auth.renew_from_browser(extractor=extractor) is False
+
+
+def test_renew_without_a_signed_in_browser(config_dir, monkeypatch, tmp_path):
+    monkeypatch.setattr(auth, "CHROMIUM_PROFILES", (tmp_path,))
+    (tmp_path / "Cookies").write_text("")
+    _signed_in_from_browser(config_dir, "__Secure-3PAPISID=same")
+    assert auth.renew_from_browser(extractor=_browser_jar(("PREF", "x"))) is False

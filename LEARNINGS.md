@@ -8,6 +8,12 @@ Root causes of the non-obvious problems hit while building the plugin, so they a
   Secret portal (schema `org.freedesktop.portal.Secret`) are listed to every client but raise
   `ItemNotFoundException` when read by anyone else. yt-dlp's keyring walk stopped at the first one.
   `ytm_auth.browser_keyring_view` skips them. Never delete them: they belong to sandboxed apps.
+- **A browser sign-in goes stale in hours.** Google rotates a session's short-lived cookies
+  (`__Secure-1PSIDTS`, `__Secure-3PSIDTS`, the `*SIDCC` ones) and soon refuses the old values,
+  while SID and SAPISID stay. The browser keeps up as it browses; the copy saved at sign-in
+  doesn't, so the account lookup got a signed-out menu and the panel said the sign-in expired.
+  The worker now copies the browser's current cookies once before marking the session expired
+  (`ytm_auth.renew_from_browser`), only for the same sign-in.
 - **VS Code (Electron) stores its own "Chromium Safe Storage" key.** yt-dlp picks the key by label
   only, so it could take VS Code's key and fail to decrypt Chromium's cookies. The view keeps the
   item whose `application` attribute matches the browser.
