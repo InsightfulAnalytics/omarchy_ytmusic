@@ -31,9 +31,10 @@ YouTube Music in the Omarchy bar, without a browser: a native panel inside
 search and your library, yt-dlp (inside the worker) for the audio streams, and mpv to play them.
 Nothing is downloaded to disk.
 
-Version 2.0.0. Not affiliated with YouTube or Google: it uses the unofficial
-ytmusicapi and yt-dlp, which can break when YouTube changes something
-(`omarchy update` usually brings the yt-dlp fix).
+Version 2.1.0. Not affiliated with YouTube or Google: it uses the unofficial
+ytmusicapi and yt-dlp, which can break when YouTube changes something. The
+helper keeps its own yt-dlp up to date (once a week, or now with
+`bin/ytm upgrade`).
 
 ## Everything the web app does
 
@@ -134,7 +135,7 @@ first use), node (or deno, if you have it) runs yt-dlp's solver for YouTube's
 JavaScript challenge and
 `wl-copy` (wl-clipboard) puts Copy link on the clipboard; if one is missing,
 the panel shows a banner with an **Install** button. `omarchy plugin update`
-pulls new versions.
+pulls new versions; the helper upgrades its own yt-dlp once a week.
 
 Then:
 
@@ -279,7 +280,7 @@ after it closes.
 
 | Symptom | What to do |
 |---|---|
-| "YouTube Music playback keeps failing" | yt-dlp is probably out of date for a YouTube change: `omarchy update`, then press play (it continues from the song that failed). `mpv --no-video 'https://www.youtube.com/watch?v=…'` shows yt-dlp's own error. |
+| "YouTube Music playback keeps failing" | yt-dlp is probably out of date for a YouTube change: `~/.config/omarchy/plugins/tim.ytmusic/bin/ytm upgrade` (the helper's own yt-dlp; it also upgrades once a week), wait for the helper to restart (3 idle minutes) or run `omarchy restart shell`, then press play (it continues from the song that failed). `mpv --no-video 'https://www.youtube.com/watch?v=…'` shows yt-dlp's own error. |
 | "YouTube is refusing playback for now" | YouTube's bot check: too many requests from this connection (or a shared or VPN address). Waiting is the fix, usually minutes to an hour; for ten minutes the panel looks nothing up in the background. Then press play. Signed in, **Play with your account** (Library's `M` menu) gets past it. When its lookups fail (a YouTube player yt-dlp cannot solve yet), songs play signed out for 30 minutes on their own. |
 | "Can't reach YouTube Music" | No connection. Press play once it's back; the queue is kept. |
 | Sign-in expired (banner, notification) | Make sure you're signed in to YouTube in Chromium, then **Sign in again** (or `bin/ytm auth`). `bin/ytm auth --from-browser chromium:"Profile 1"` picks another profile. |

@@ -81,7 +81,7 @@ from ytm_proto import (  # noqa: E402, F401 - re-exported for tests and tools
 )
 
 PROTOCOL = 1
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 # Search and suggestions live in ytm_search; the CLI offers its filters.
 SEARCH_FILTERS = search.FILTERS
 RATINGS = ("LIKE", "DISLIKE", "INDIFFERENT")

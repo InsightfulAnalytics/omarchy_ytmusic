@@ -8,6 +8,7 @@
 #   ytm join INVITE-URL
 #   ytm upload FILE                (mp3, m4a, wma, flac or ogg; YouTube processes it after)
 #   ytm logout | whoami | selftest [--online] | serve [--idle SECONDS]
+#   ytm upgrade                    (yt-dlp and its solver now, not at the weekly check)
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -25,11 +26,38 @@ export PYTHONUNBUFFERED=1
 # dependency block it was synced for, and a different block syncs it first
 # (uv's output to stderr: stdout is the worker's protocol). Without uv's
 # environment, or when the sync fails, `uv run` builds it.
+#
+# yt-dlp has to keep up with YouTube's player changes, and a sync alone
+# keeps the version it first installed. Once a week the sync also upgrades
+# yt-dlp and its challenge solver (yt-dlp-ejs), before the worker loads
+# them. It is bounded well inside the shell's 60 s start timeout; when it
+# fails (offline, slow), the worker starts on what it has and the next start
+# tries again.
+UPGRADE_EVERY_MIN=$((7 * 24 * 60))
+UPGRADE=(--upgrade-package yt-dlp --upgrade-package yt-dlp-ejs)
+if [[ ${1-} == upgrade ]]; then
+  uv sync --quiet --script "$SCRIPT" "${UPGRADE[@]}" >&2
+  python=$(uv python find --script "$SCRIPT")
+  env_dir=${python%/bin/python*}
+  sed -n '/^# \/\/\/ script$/,/^# \/\/\/$/p' "$SCRIPT" | sha256sum | cut -c1-16 > "$env_dir/.ytm-deps"
+  touch "$env_dir/.ytm-ytdlp-checked"
+  exec "$python" -I -c 'import importlib.metadata as m; print("yt-dlp", m.version("yt-dlp"), "| yt-dlp-ejs", m.version("yt-dlp-ejs")); print("The worker uses it from its next start (it stops after 3 idle minutes).")'
+fi
 python=$(uv python find --script "$SCRIPT" 2>/dev/null || true)
 if [[ $python == */environments-v2/* && -x $python ]]; then
   env_dir=${python%/bin/python*}
   deps=$(sed -n '/^# \/\/\/ script$/,/^# \/\/\/$/p' "$SCRIPT" | sha256sum | cut -c1-16)
-  if [[ $(cat "$env_dir/.ytm-deps" 2>/dev/null) == "$deps" ]] \
+  synced=0
+  [[ $(cat "$env_dir/.ytm-deps" 2>/dev/null) == "$deps" ]] && synced=1
+  checked="$env_dir/.ytm-ytdlp-checked"
+  if [[ ! -e $checked || -n $(find "$checked" -mmin +"$UPGRADE_EVERY_MIN" 2>/dev/null) ]]; then
+    if timeout 30 uv sync --quiet --script "$SCRIPT" "${UPGRADE[@]}" >&2; then
+      printf '%s\n' "$deps" > "$env_dir/.ytm-deps"
+      touch "$checked"
+      synced=1
+    fi
+  fi
+  if (( synced )) \
     || { uv sync --quiet --script "$SCRIPT" >&2 && printf '%s\n' "$deps" > "$env_dir/.ytm-deps"; }; then
     exec "$python" "$SCRIPT" "$@"
   fi
