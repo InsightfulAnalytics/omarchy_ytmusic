@@ -143,6 +143,14 @@ Root causes of the non-obvious problems hit while building the plugin, so they a
 
 ## The shell (QML)
 
+- **On Wayland every scroll comes from a TouchPad device.** Qt's Wayland plugin registers only a
+  touchpad `QPointingDevice` for the seat (when the compositor has pointer gestures), and
+  `primaryPointingDevice()` then hands it to every wheel event, a mouse's included. A
+  `WheelHandler` with `acceptedDevices: PointerDevice.Mouse` never fired in the panel, though it
+  passed under qmltestrunner (whose wheel comes from a mouse). `WheelScroll` is a MouseArea over
+  the view instead: a wheel's events have no scroll phase, a touchpad's have ScrollBegin/Update/End,
+  and those it passes on to the Flickable with `wheel.accepted = false`.
+
 - **Qt refuses duplicate method names in one component.** Two branches that each add
   `function openChooser()` to Panel.qml merge cleanly in git and then stop the whole panel loading
   ("Duplicate method name"). After any merge, load the panel (headless harness or qmllint

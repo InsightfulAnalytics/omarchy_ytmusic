@@ -2,7 +2,7 @@ import QtQuick
 import QtTest
 import "../../components"
 
-// A mouse wheel notch scrolls a list WheelScroll's 250 px, against the 72 px
+// A mouse wheel notch scrolls a list WheelScroll's 150 px, against the 72 px
 // of Qt's own Flickable wheel handling.
 Item {
   width: 300
@@ -13,7 +13,18 @@ Item {
     height: 300
     boundsBehavior: Flickable.StopAtBounds
     model: 200
-    delegate: Rectangle { width: 150; height: 20 }
+    property int clicked: -1
+    delegate: Rectangle {
+      id: row
+      required property int index
+      width: 150
+      height: 20
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: row.ListView.view.clicked = row.index
+      }
+    }
   }
 
   Rows { id: plain }
@@ -39,7 +50,13 @@ Item {
       var qt = notch(plain)
       var ours = notch(doubled)
       fuzzyCompare(qt, 72, 2)
-      fuzzyCompare(ours, 250, 2)
+      fuzzyCompare(ours, 150, 2)
+    }
+
+    function test_clicksReachTheRows() {
+      doubled.contentY = 0
+      mouseClick(doubled, 75, 50)
+      compare(doubled.clicked, 2)
     }
 
     function test_stopsAtEnds() {
