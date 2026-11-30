@@ -81,8 +81,9 @@ Root causes of the non-obvious problems hit while building the plugin, so they a
 - **The worker's yt-dlp never upgrades by itself.** bin/ytm syncs the uv environment only when the
   dependency block changes, so an unpinned `yt-dlp[default]` stayed at the version of the first
   sync (2026.10.26) while YouTube moved on. yt-dlp 2026.11.23 solves player `b485e332` (it fetches
-  the `tv` player variant) with the same ejs 0.8.0. Raise the `yt-dlp[default]>=` floor in
-  `backend/ytm.py` to roll an install forward.
+  the `tv` player variant) with the same ejs 0.8.0. bin/ytm now upgrades yt-dlp and yt-dlp-ejs
+  once a week before the worker loads them (bounded to 30 s; a failure retries at the next
+  start); raising the `yt-dlp[default]>=` floor still rolls every install forward at once.
 - **The account skip must outlast the worker.** The worker idles out after 3 minutes, shorter than
   a song, so the 30-minute skip in memory reset every track: each song tried the account (two
   failed lookups) before playing signed out, and the extra lookups ran into 429s that left songs

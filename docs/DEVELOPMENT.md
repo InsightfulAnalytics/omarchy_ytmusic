@@ -53,7 +53,7 @@ checks the manifest the way the plugin installer does.
 | `backend/ytm_auth.py` | Session files and sign-in (Chromium cookie import, pasted headers), the identity in use (`identity.json`); the signed-out client |
 | `backend/ytm_cache.py` | Response cache (schema-prefixed, cursor-free) and cover thumbnails |
 | `backend/ytm_streams.py` | Stream URLs through in-process yt-dlp (signed out, or with the account) at the audio quality set, with YouTube's loudness for levelling |
-| `bin/ytm` | CLI wrapper (`uv run --script backend/ytm.py`, no bytecode) |
+| `bin/ytm` | CLI wrapper (`uv run --script backend/ytm.py`, no bytecode); syncs the environment when the dependency block changes and upgrades yt-dlp and yt-dlp-ejs once a week (`bin/ytm upgrade`: now) |
 | `scripts/test.sh` | Fixture secrets check + node + QML (`tests/qml`, offscreen) + pytest, without caches |
 | `scripts/mem.sh` | PSS report: shell, mpv unit, worker |
 | `tests/` | Backend tests and anonymous recorded fixtures |
@@ -74,6 +74,7 @@ scripts/mem.sh
 bin/ytm auth                      # sign in: import the session from a Chromium profile
 bin/ytm auth --paste              # fallback: paste request headers of a /browse call
 bin/ytm whoami | logout
+bin/ytm upgrade                   # yt-dlp and its challenge solver now, not at the weekly check
 bin/ytm search daft punk --filter songs
 bin/ytm call search '{"query": "song exploder"}'                                    # All: top result, groups in served order
 bin/ytm call search '{"query": "radiohead", "filter": "songs", "cursor": "c...."}'  # the next page of a filtered search
@@ -131,7 +132,7 @@ request for a laned method is answered from disk before it reaches its lane.
 {"id":1,"method":"search","params":{"query":"daft punk","filter":"songs"}}
 {"id":1,"ok":true,"result":{"items":[…]},"ms":612,"http":1}
 {"id":1,"ok":false,"error":{"code":"AUTH_EXPIRED","message":"…","retryable":false},"ms":120,"http":1}
-{"event":"ready","protocol":1,"version":"2.0.0","ytmusicapi":"1.12.2","auth":"ok","mutates":["addToPlaylist",…]}
+{"event":"ready","protocol":1,"version":"2.1.0","ytmusicapi":"1.12.2","auth":"ok","mutates":["addToPlaylist",…]}
 ```
 
 Methods: `ping`, `hello`, `reloadAuth`, `verifyAuth`, `configure`, `search`,
