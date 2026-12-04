@@ -78,6 +78,11 @@ Root causes of the non-obvious problems hit while building the plugin, so they a
   `a.addOnDisposeCallback is not a function`, yt-dlp/ejs#79), every **Play with your account**
   lookup came back "Requested format is not available" while signed-out ones played. Such a
   failure now retries signed out and skips the account for 30 minutes (`m_resolve`).
+- **No automatic upgrades: the marketplace wants pinned dependencies.** The weekly yt-dlp upgrade
+  (below) was rated Medium in the 2.1.0 update review: code nobody reviewed would run with the
+  session at startup. Since 2.2.0 every package is pinned with hashes in `backend/ytm.py.lock` and
+  bin/ytm syncs only `--locked`; a new yt-dlp needs a plugin release. `bin/ytm upgrade` stays as a
+  by-hand escape hatch that says it leaves the pins.
 - **The worker's yt-dlp never upgrades by itself.** bin/ytm syncs the uv environment only when the
   dependency block changes, so an unpinned `yt-dlp[default]` stayed at the version of the first
   sync (2026.10.26) while YouTube moved on. yt-dlp 2026.11.23 solves player `b485e332` (it fetches
