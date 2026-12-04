@@ -793,12 +793,14 @@ What the shell, mpv and YouTube were found to do, which the design relies on:
 - **The helper's packages change only through the lock.** The marketplace
   review requires reviewed, immutable dependencies at startup, so nothing
   upgrades by itself. To take a new yt-dlp: set its `==` pin in
-  `backend/ytm.py`'s dependency block, run
+  `backend/ytm.py`'s dependency block, move its `exclude-newer` to a week
+  before today (nothing younger than a week gets locked), run
   `uv lock --script backend/ytm.py --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs`,
   run `scripts/test.sh` and play a song signed in and signed out, then
   release and file a `[Verify]` issue. Every install syncs to the new lock
-  on its next start (the environment's `.ytm-deps` stamp covers the block
-  and the lock).
+  on its next start (the environment's `.ytm-deps` stamp covers the block,
+  the lock and the plugin version, so any plugin update also ends a
+  `bin/ytm upgrade`).
 
 - **QML changes need `omarchy restart shell`.** Every file write under
   `~/.config/omarchy/plugins/` makes the shell recreate all plugin services and

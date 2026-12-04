@@ -23,9 +23,12 @@ export PYTHONUNBUFFERED=1
 # backend/ytm.py.lock; every sync installs exactly those (`--locked`: uv
 # refuses to start a lock that no longer matches the script, and never
 # rewrites it). They change only with a new plugin version. uv uses a
-# Python already on the system and never downloads one.
-export UV_PYTHON_DOWNLOADS=never
+# Python already on the system and never downloads one, builds nothing from
+# source (a build would fetch unpinned build tools), and reads no uv.toml or
+# pyproject.toml from wherever it was started.
+export UV_PYTHON_DOWNLOADS=never UV_NO_BUILD=1 UV_NO_CONFIG=1
 LOCK="$SCRIPT.lock"
+MANIFEST="$ROOT/manifest.json"
 
 # Run the script's own uv environment directly when it exists: `uv run`
 # stays alive as the worker's parent (~24 MiB for its whole life). `uv
@@ -38,7 +41,9 @@ LOCK="$SCRIPT.lock"
 # `ytm upgrade` is the one way to newer yt-dlp before a plugin update: the
 # user runs it by hand, it says that it leaves the pinned versions, and it
 # lasts until `ytm upgrade --undo` or the next plugin version's lock.
-stamp() { { sed -n '/^# \/\/\/ script$/,/^# \/\/\/$/p' "$SCRIPT"; cat "$LOCK"; } | sha256sum | cut -c1-16; }
+# The stamp covers the plugin version too, so every plugin update syncs
+# back to its lock, even one that leaves the lock as it was.
+stamp() { { sed -n '/^# \/\/\/ script$/,/^# \/\/\/$/p' "$SCRIPT"; cat "$LOCK"; grep '"version"' "$MANIFEST"; } | sha256sum | cut -c1-16; }
 if [[ ${1-} == upgrade ]]; then
   uv sync --quiet --locked --script "$SCRIPT" >&2
   python=$(uv python find --script "$SCRIPT")
@@ -48,7 +53,8 @@ if [[ ${1-} == upgrade ]]; then
   else
     echo "This installs the newest yt-dlp and yt-dlp-ejs from PyPI, which the plugin's review has not covered."
     echo "They stay until the next plugin version or \`ytm upgrade --undo\`."
-    uv pip install --quiet --python "$python" --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs 'yt-dlp[default]' >&2
+    uv pip install --quiet --python "$python" --default-index https://pypi.org/simple --only-binary :all: \
+      --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs 'yt-dlp[default]' >&2
   fi
   stamp > "$env_dir/.ytm-deps"
   rm -f "$env_dir/.ytm-ytdlp-checked"

@@ -275,8 +275,10 @@ after it closes.
 - The `ytmusic` IPC target, like all Omarchy shell IPC, answers any process of
   your user (including `signOut`).
 - The helper's Python packages are pinned with hashes
-  (`backend/ytm.py.lock`) and installed only as locked (`uv sync --locked`);
-  nothing upgrades by itself, and uv never downloads a Python. Newer
+  (`backend/ytm.py.lock`, none younger than a week when locked) and
+  installed only as locked (`uv sync --locked`); nothing upgrades by itself,
+  nothing is built from source, no uv config from the current directory is
+  read, and uv never downloads a Python. Newer
   packages come only with a new plugin version, or when you run
   `bin/ytm upgrade` yourself (newest yt-dlp and yt-dlp-ejs from PyPI, kept
   until the next plugin version or `bin/ytm upgrade --undo`).
