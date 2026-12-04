@@ -8,7 +8,7 @@
 #   ytm join INVITE-URL
 #   ytm upload FILE                (mp3, m4a, wma, flac or ogg; YouTube processes it after)
 #   ytm logout | whoami | selftest [--online] | serve [--idle SECONDS]
-#   ytm upgrade                    (yt-dlp and its solver now, not at the weekly check)
+#   ytm upgrade [--undo]           (newest yt-dlp and its solver, unreviewed; --undo: back to the pins)
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -19,47 +19,55 @@ SCRIPT="$ROOT/backend/ytm.py"
 export PYTHONDONTWRITEBYTECODE=1
 export PYTHONUNBUFFERED=1
 
+# The helper's Python packages are pinned, with hashes, in
+# backend/ytm.py.lock; every sync installs exactly those (`--locked`: uv
+# refuses to start a lock that no longer matches the script, and never
+# rewrites it). They change only with a new plugin version. uv uses a
+# Python already on the system and never downloads one, builds nothing from
+# source (a build would fetch unpinned build tools), and reads no uv.toml or
+# pyproject.toml from wherever it was started.
+export UV_PYTHON_DOWNLOADS=never UV_NO_BUILD=1 UV_NO_CONFIG=1
+LOCK="$SCRIPT.lock"
+MANIFEST="$ROOT/manifest.json"
+
 # Run the script's own uv environment directly when it exists: `uv run`
 # stays alive as the worker's parent (~24 MiB for its whole life). `uv
 # python find --script` finds the environment by the script's path even
 # after its dependencies changed, so the environment keeps a stamp of the
-# dependency block it was synced for, and a different block syncs it first
-# (uv's output to stderr: stdout is the worker's protocol). Without uv's
-# environment, or when the sync fails, `uv run` builds it.
+# dependency block and lock it was synced for, and a different one syncs it
+# first (uv's output to stderr: stdout is the worker's protocol). Without
+# uv's environment, or when the sync fails, `uv run` builds it.
 #
-# yt-dlp has to keep up with YouTube's player changes, and a sync alone
-# keeps the version it first installed. Once a week the sync also upgrades
-# yt-dlp and its challenge solver (yt-dlp-ejs), before the worker loads
-# them. It is bounded well inside the shell's 60 s start timeout; when it
-# fails (offline, slow), the worker starts on what it has and the next start
-# tries again.
-UPGRADE_EVERY_MIN=$((7 * 24 * 60))
-UPGRADE=(--upgrade-package yt-dlp --upgrade-package yt-dlp-ejs)
+# `ytm upgrade` is the one way to newer yt-dlp before a plugin update: the
+# user runs it by hand, it says that it leaves the pinned versions, and it
+# lasts until `ytm upgrade --undo` or the next plugin version's lock.
+# The stamp covers the plugin version too, so every plugin update syncs
+# back to its lock, even one that leaves the lock as it was.
+stamp() { { sed -n '/^# \/\/\/ script$/,/^# \/\/\/$/p' "$SCRIPT"; cat "$LOCK"; grep '"version"' "$MANIFEST"; } | sha256sum | cut -c1-16; }
 if [[ ${1-} == upgrade ]]; then
-  uv sync --quiet --script "$SCRIPT" "${UPGRADE[@]}" >&2
+  uv sync --quiet --locked --script "$SCRIPT" >&2
   python=$(uv python find --script "$SCRIPT")
   env_dir=${python%/bin/python*}
-  sed -n '/^# \/\/\/ script$/,/^# \/\/\/$/p' "$SCRIPT" | sha256sum | cut -c1-16 > "$env_dir/.ytm-deps"
-  touch "$env_dir/.ytm-ytdlp-checked"
+  if [[ ${2-} == --undo ]]; then
+    echo "Back to the pinned versions this plugin version was reviewed with."
+  else
+    echo "This installs the newest yt-dlp and yt-dlp-ejs from PyPI, which the plugin's review has not covered."
+    echo "They stay until the next plugin version or \`ytm upgrade --undo\`."
+    uv pip install --quiet --python "$python" --default-index https://pypi.org/simple --only-binary :all: \
+      --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs 'yt-dlp[default]' >&2
+  fi
+  stamp > "$env_dir/.ytm-deps"
+  rm -f "$env_dir/.ytm-ytdlp-checked"
   exec "$python" -I -c 'import importlib.metadata as m; print("yt-dlp", m.version("yt-dlp"), "| yt-dlp-ejs", m.version("yt-dlp-ejs")); print("The worker uses it from its next start (it stops after 3 idle minutes).")'
 fi
 python=$(uv python find --script "$SCRIPT" 2>/dev/null || true)
 if [[ $python == */environments-v2/* && -x $python ]]; then
   env_dir=${python%/bin/python*}
-  deps=$(sed -n '/^# \/\/\/ script$/,/^# \/\/\/$/p' "$SCRIPT" | sha256sum | cut -c1-16)
-  synced=0
-  [[ $(cat "$env_dir/.ytm-deps" 2>/dev/null) == "$deps" ]] && synced=1
-  checked="$env_dir/.ytm-ytdlp-checked"
-  if [[ ! -e $checked || -n $(find "$checked" -mmin +"$UPGRADE_EVERY_MIN" 2>/dev/null) ]]; then
-    if timeout 30 uv sync --quiet --script "$SCRIPT" "${UPGRADE[@]}" >&2; then
-      printf '%s\n' "$deps" > "$env_dir/.ytm-deps"
-      touch "$checked"
-      synced=1
-    fi
-  fi
-  if (( synced )) \
-    || { uv sync --quiet --script "$SCRIPT" >&2 && printf '%s\n' "$deps" > "$env_dir/.ytm-deps"; }; then
+  deps=$(stamp)
+  if [[ $(cat "$env_dir/.ytm-deps" 2>/dev/null) == "$deps" ]] \
+    || { uv sync --quiet --locked --script "$SCRIPT" >&2 && printf '%s\n' "$deps" > "$env_dir/.ytm-deps" \
+         && rm -f "$env_dir/.ytm-ytdlp-checked"; }; then
     exec "$python" "$SCRIPT" "$@"
   fi
 fi
-exec uv run --quiet --script "$SCRIPT" "$@"
+exec uv run --quiet --locked --script "$SCRIPT" "$@"

@@ -3,9 +3,11 @@
 # requires-python = ">=3.12"
 # dependencies = [
 #   "ytmusicapi==1.12.2",
-#   "yt-dlp[default]>=2026.11.23",
+#   "yt-dlp[default]==2026.11.23",
 #   "secretstorage",
 # ]
+# [tool.uv]
+# exclude-newer = "2026-11-27T00:00:00Z"
 # ///
 """tim.ytmusic backend: ytmusicapi behind a JSON-lines worker and a CLI.
 
@@ -81,7 +83,7 @@ from ytm_proto import (  # noqa: E402, F401 - re-exported for tests and tools
 )
 
 PROTOCOL = 1
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 # Search and suggestions live in ytm_search; the CLI offers its filters.
 SEARCH_FILTERS = search.FILTERS
 RATINGS = ("LIKE", "DISLIKE", "INDIFFERENT")
@@ -284,7 +286,7 @@ def m_resolve(worker, params):
     except streams.StreamError as exc:
         raise WorkerError(first.code, first.message, first.retryable) from exc
     norm.log(f"account lookup failed ({first.message[:120]}); playing signed out for a while")
-    worker.note_account_streams_failed()
+    worker.note_account_streams_failed(cookies.tag)
     return result
 
 
@@ -562,12 +564,12 @@ class Worker:
         now = time.time() if now is None else now
         return 0 <= now - self.account_streams_failed < ACCOUNT_RETRY_SECS
 
-    def note_account_streams_failed(self):
+    def note_account_streams_failed(self, tag):
         """Skip the account's lookups for ACCOUNT_RETRY_SECS, in this worker
-        and the next ones while the session is the same."""
+        and the next ones while the session is the same. ``tag`` is the
+        session the failed lookup used, not one a sign-in loaded since."""
         now = time.time()
         self.account_streams_failed = now
-        tag = self.cookies.tag if self.cookies is not None else ""
         try:
             caches.private_dir(caches.cache_root())
             caches.write_private(account_failure_path(), json.dumps({"at": now, "session": tag}).encode())
