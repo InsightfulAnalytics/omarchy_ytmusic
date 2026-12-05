@@ -31,7 +31,7 @@ YouTube Music in the Omarchy bar, without a browser: a native panel inside
 search and your library, yt-dlp (inside the worker) for the audio streams, and mpv to play them.
 Nothing is downloaded to disk.
 
-Version 2.2.0. Not affiliated with YouTube or Google: it uses the unofficial
+Version 2.2.1. Not affiliated with YouTube or Google: it uses the unofficial
 ytmusicapi and yt-dlp, which can break when YouTube changes something. The
 helper's Python packages, yt-dlp included, are pinned with hashes in
 `backend/ytm.py.lock`: a new yt-dlp arrives with a plugin update

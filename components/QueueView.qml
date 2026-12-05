@@ -290,7 +290,7 @@ Item {
     model: root.queue
     reuseItems: true
 
-    WheelScroll { view: list }
+    YtmWheelScroll { view: list }
 
     ScrollBar.vertical: ScrollBar {
       policy: ScrollBar.AsNeeded
