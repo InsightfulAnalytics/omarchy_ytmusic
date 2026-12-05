@@ -157,7 +157,7 @@ Item {
 
     onMovementStarted: root._manualAt = Date.now()
 
-    WheelScroll {
+    YtmWheelScroll {
       view: lineList
       onScrolled: root._manualAt = Date.now()
     }
@@ -208,7 +208,7 @@ Item {
     contentWidth: width
     contentHeight: plainText.implicitHeight
 
-    WheelScroll { view: plainView }
+    YtmWheelScroll { view: plainView }
 
     ScrollBar.vertical: ScrollBar {
       policy: ScrollBar.AsNeeded

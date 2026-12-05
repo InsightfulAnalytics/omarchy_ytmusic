@@ -2,7 +2,7 @@ import QtQuick
 import QtTest
 import "../../components"
 
-// A mouse wheel notch scrolls a list WheelScroll's 150 px, against the 72 px
+// A mouse wheel notch scrolls a list YtmWheelScroll's 150 px, against the 72 px
 // of Qt's own Flickable wheel handling.
 Item {
   width: 300
@@ -31,11 +31,11 @@ Item {
   Rows {
     id: doubled
     x: 150
-    WheelScroll { view: doubled }
+    YtmWheelScroll { view: doubled }
   }
 
   TestCase {
-    name: "WheelScroll"
+    name: "YtmWheelScroll"
     when: windowShown
 
     function notch(list) {

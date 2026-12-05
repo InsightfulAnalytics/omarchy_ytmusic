@@ -153,9 +153,13 @@ Root causes of the non-obvious problems hit while building the plugin, so they a
   touchpad `QPointingDevice` for the seat (when the compositor has pointer gestures), and
   `primaryPointingDevice()` then hands it to every wheel event, a mouse's included. A
   `WheelHandler` with `acceptedDevices: PointerDevice.Mouse` never fired in the panel, though it
-  passed under qmltestrunner (whose wheel comes from a mouse). `WheelScroll` is a MouseArea over
+  passed under qmltestrunner (whose wheel comes from a mouse). `YtmWheelScroll` is a MouseArea over
   the view instead: a wheel's events have no scroll phase, a touchpad's have ScrollBegin/Update/End,
   and those it passes on to the Flickable with `wheel.accepted = false`.
+- **Shell types can hide plugin types.** Explicit module imports win over the implicit
+  same-directory import. When Omarchy 4.6.0 added `WheelScroll` to `qs.Ui`, it took the place
+  of the plugin's `WheelScroll`, but had `flickable` instead of `view`, so the panel could not
+  load. Use plugin-specific names such as `YtmWheelScroll` to avoid these collisions.
 
 - **Qt refuses duplicate method names in one component.** Two branches that each add
   `function openChooser()` to Panel.qml merge cleanly in git and then stop the whole panel loading
