@@ -133,7 +133,7 @@ request for a laned method is answered from disk before it reaches its lane.
 {"id":1,"method":"search","params":{"query":"daft punk","filter":"songs"}}
 {"id":1,"ok":true,"result":{"items":[…]},"ms":612,"http":1}
 {"id":1,"ok":false,"error":{"code":"AUTH_EXPIRED","message":"…","retryable":false},"ms":120,"http":1}
-{"event":"ready","protocol":1,"version":"2.2.0","ytmusicapi":"1.12.2","auth":"ok","mutates":["addToPlaylist",…]}
+{"event":"ready","protocol":1,"version":"2.2.1","ytmusicapi":"1.12.2","auth":"ok","mutates":["addToPlaylist",…]}
 ```
 
 Methods: `ping`, `hello`, `reloadAuth`, `verifyAuth`, `configure`, `search`,
@@ -835,10 +835,13 @@ What the shell, mpv and YouTube were found to do, which the design relies on:
   per-track yt-dlp) and the service keeps them in mpv's
   `user-data/ytm/streams`. `mpv/ytm-streams.lua` swaps a fresh one in at
   `on_load` while the playlist keeps the youtube.com URL (so `path`, MPRIS
-  cover art and the videoId mapping stay intact). The next queue entry is
-  resolved 1.5 s after each track starts. If a stored URL fails (expired,
-  network changed), the script drops it, reports it in `user-data/ytm/stale`
-  and reloads the entry once, which asks for a fresh one.
+  cover art and the videoId mapping stay intact). If yt-dlp reports a future
+  `availableAt` in Unix seconds, the hook waits on a timer before opening
+  the URL. Streams that are already available play without a wait.
+  The next queue entry is resolved 1.5 s after each track starts. If a
+  stored URL fails (expired, network changed), the script drops it, reports
+  it in `user-data/ytm/stale` and reloads the entry once, which asks for a
+  fresh one.
 - **No yt-dlp under mpv (2026-11-19).** mpv's ytdl hook ran `yt-dlp ... --
   <watch URL>` for any track without a fresh stream, so the video id (and,
   after a failed stream, the signed URL) sat on a command line every local
