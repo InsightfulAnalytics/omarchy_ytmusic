@@ -111,6 +111,14 @@ test("a stream carries its gain only when the worker was asked for the loudness"
   assert.deepEqual(Model.pruneStreams({ a: fresh }, 1000, 50).a, fresh)
 })
 
+test("the stream map sent to mpv retains the worker's availability time", () => {
+  const stream = Model.streamEntry({ url: "https://g.googlevideo.com/v", expires: 2000, availableAt: 1005 })
+  assert.deepEqual(Model.pruneStreams({ a: stream }, 1000, 50), {
+    a: { url: "https://g.googlevideo.com/v", expires: 2000, availableAt: 1005 },
+  })
+  assert.deepEqual(Model.streamEntry({ url: "u", expires: 2000, availableAt: null }), { url: "u", expires: 2000 })
+})
+
 test("turning YouTube levelling on forgets streams resolved without loudness", () => {
   const streams = { a: { url: "a", expires: 9 }, b: { url: "b", expires: 9, gain: -1 }, c: { url: "c", expires: 9, gain: null } }
   assert.deepEqual(Object.keys(Model.streamsWithLoudness(streams)), ["b", "c"])
