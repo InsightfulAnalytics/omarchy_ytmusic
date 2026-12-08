@@ -24,7 +24,7 @@ checks the manifest the way the plugin installer does.
 | `BarWidget.qml` | Bar icon / now-playing, one per monitor; loads and unloads the panel |
 | `Panel.qml` | The dropdown (Omarchy `KeyboardPanel`): now playing + queue, keyboard control |
 | `Store.qml` | Last searches, the Explore page (30 min), recently opened pages (8, 5 min, Moods & genres a day, at most 10,000 items each), the Library chips' lists (5 min, at most 10,000 items each; a list that reaches its cap says so), Home's feed per chip (4 chips, 10 min, at most 40 shelves each), the songs' now contexts (20, 10 min) and lyrics (the 20 last shown, 30 min), swept every minute, shared by all panels and kept across panel unloads |
-| `components/` | `NowPlayingView`, `QueueView` (with the pane chip), `LyricsView`, `RelatedView`, `SearchView`, `LibraryView`, `HomeView`, `ExploreView`, `CollectionView`, `PlaylistPicker`, `PlaylistEditor`, `ItemMenu` (row menu, chooser, key help), `SignInCard`, `ResultList`, `WheelScroll` (the mouse wheel at 150 px a notch, Qt's is 72), `TrackRow`, `CollectionRow`, `CoverArt`, `ConfirmGate`, `ExplicitBadge` |
+| `components/` | `NowPlayingView`, `QueueView` (with the pane chip), `LyricsView`, `RelatedView`, `SearchView`, `LibraryView`, `HomeView`, `ExploreView`, `CollectionView`, `PlaylistPicker`, `PlaylistEditor`, `ItemMenu` (row menu, chooser, key help), `SignInCard`, `ResultList`, `PanelWheel` (the mouse wheel at 150 px a notch, Qt's is 72), `TrackRow`, `CollectionRow`, `CoverArt`, `ConfirmGate`, `ExplicitBadge` |
 | `bin/ytm-mpv` | Starts/stops the detached mpv player (systemd user unit), with `--ytdl=no` (mpv runs no yt-dlp and holds no cookies); `cookies` removes the copy older versions kept |
 | `mpv/ytm-idle.lua` | Quits mpv after it has idled or been paused too long |
 | `mpv/ytm-streams.lua` | Plays the streams the worker resolved (`user-data/ytm/streams`); a track with none holds its load and asks the shell (`user-data/ytm/want`) |
@@ -133,7 +133,7 @@ request for a laned method is answered from disk before it reaches its lane.
 {"id":1,"method":"search","params":{"query":"daft punk","filter":"songs"}}
 {"id":1,"ok":true,"result":{"items":[…]},"ms":612,"http":1}
 {"id":1,"ok":false,"error":{"code":"AUTH_EXPIRED","message":"…","retryable":false},"ms":120,"http":1}
-{"event":"ready","protocol":1,"version":"2.2.0","ytmusicapi":"1.12.2","auth":"ok","mutates":["addToPlaylist",…]}
+{"event":"ready","protocol":1,"version":"2.2.1","ytmusicapi":"1.12.2","auth":"ok","mutates":["addToPlaylist",…]}
 ```
 
 Methods: `ping`, `hello`, `reloadAuth`, `verifyAuth`, `configure`, `search`,
