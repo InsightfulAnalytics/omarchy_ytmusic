@@ -583,6 +583,14 @@ def browser_keyring_view(application):
 def import_from_browser(browser="chromium", profile=None, authuser=0, keyring="GNOMEKEYRING",
                         factory=None, extractor=None):
     """Sign in with the YouTube cookies of a local browser profile."""
+    header, file_cookies = browser_session(browser, profile, keyring, extractor)
+    raw = headers_raw(header, authuser)
+    return commit_session(lambda path: _setup_browser_json(path, raw), file_cookies,
+                          f"browser:{browser}", factory)
+
+
+def browser_session(browser="chromium", profile=None, keyring="GNOMEKEYRING", extractor=None):
+    """The Cookie header and cookies.txt records of a browser profile's YouTube session."""
     profile = find_profile(browser, profile)
     if browser == "chromium" and not profile:
         raise AuthError("no Chromium profile found; pass --from-browser chromium:/path/to/profile")
@@ -597,9 +605,40 @@ def import_from_browser(browser="chromium", profile=None, authuser=0, keyring="G
                        if c.domain in (".youtube.com", "youtube.com", "music.youtube.com"))
     file_cookies = [cookie_record(c.domain, c.name, c.value, c.path, c.secure, c.expires)
                     for c in jar if youtube_domain(c.domain)]
-    raw = headers_raw(header, authuser)
-    return commit_session(lambda path: _setup_browser_json(path, raw), file_cookies,
-                          f"browser:{browser}", factory)
+    return header, file_cookies
+
+
+def renew_from_browser(extractor=None):
+    """Copy the browser's current cookies into a session signed in from it.
+
+    Google rotates a session's short-lived cookies (*PSIDTS, *SIDCC) and soon
+    refuses the old values. The browser keeps up as it browses; the copy saved
+    at sign-in doesn't. Only the same sign-in (the same session tag) is copied,
+    so the account, the identity and the cache stay as they are. True when the
+    saved session now holds the browser's cookies.
+    """
+    method = str((whoami() or {}).get("method") or "")
+    if not method.startswith("browser:"):
+        return False
+    try:
+        header, file_cookies = browser_session(method.partition(":")[2], extractor=extractor)
+    except Exception as exc:  # noqa: BLE001 - no browser session to renew from
+        norm.log(f"could not renew the session from the browser: {type(exc).__name__}")
+        return False
+    tag = cookie_header_tag(header)
+    with session_lock():
+        try:
+            saved = json.loads(browser_path().read_text())
+        except (OSError, ValueError):
+            return False
+        key = next((k for k in saved if k.lower() == "cookie"), None) if isinstance(saved, dict) else None
+        if key is None or not tag or cookie_header_tag(saved[key]) != tag:
+            return False
+        if saved[key] != header:
+            saved[key] = header
+            write_private(browser_path(), json.dumps(saved, indent=4, sort_keys=True) + "\n")
+            write_private(cookies_path(), cookies_txt(file_cookies))
+    return True
 
 
 def import_from_headers(raw, factory=None):
