@@ -271,6 +271,45 @@ def test_the_account_skip_outlasts_the_worker_for_the_same_session(monkeypatch):
     assert later.remembered_account_failure() is None, "and the account is tried again later"
 
 
+
+def test_a_sign_in_during_a_failing_lookup_leaves_the_new_session_alone(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(ytm.time, "time", lambda: clock[0])
+    resolver = AccountBrokenResolver(NO_FORMAT)
+    worker = signed_in_worker(resolver)
+    worker.settings = {"streamAccount": True}
+    signed_in = resolver.resolve
+
+    def resolve_while_signing_in(video_id, account=None, **kwargs):
+        if account:
+            worker.cookies = cookie_set(sapisid="new")  # load() took in another session meanwhile
+        return signed_in(video_id, account=account, **kwargs)
+
+    resolver.resolve = resolve_while_signing_in
+    assert ask_stream(worker)["result"]["account"] is False, "the song still plays"
+    assert worker.account_streams_failed is None, "the new session gets its own try"
+    assert worker.remembered_account_failure() is None and not ytm.account_failure_path().exists()
+
+
+@pytest.mark.parametrize("kind", ["fifo", "link", "large"])
+def test_a_retry_file_that_is_not_a_small_regular_file_is_ignored(monkeypatch, tmp_path, kind):
+    import os
+
+    clock = [1000.0]
+    monkeypatch.setattr(ytm.time, "time", lambda: clock[0])
+    worker = signed_in_worker(AccountBrokenResolver(NO_FORMAT))
+    path = ytm.account_failure_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = ytm.json.dumps({"at": 1000.0, "session": worker.cookies.tag})
+    if kind == "fifo":
+        os.mkfifo(path)  # an open for reading would wait for a writer forever
+    elif kind == "link":
+        (tmp_path / "elsewhere.json").write_text(record)
+        path.symlink_to(tmp_path / "elsewhere.json")
+    else:
+        path.write_text(record + " " * 5000)
+    assert worker.remembered_account_failure() is None
+
 def test_an_upload_never_falls_back_to_signed_out():
     resolver = AccountBrokenResolver(NO_FORMAT)
     worker = signed_in_worker(resolver)

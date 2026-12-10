@@ -89,6 +89,12 @@ Root causes of the non-obvious problems hit while building the plugin, so they a
   session at startup. Since 2.2.0 every package is pinned with hashes in `backend/ytm.py.lock` and
   bin/ytm syncs only `--locked`; a new yt-dlp needs a plugin release. `bin/ytm upgrade` stays as a
   by-hand escape hatch that says it leaves the pins.
+- **A by-hand upgrade must not share the locked environment.** The 2.2.0 review rated
+  `bin/ytm upgrade` Medium: it installed unpinned wheels into the environment the signed-in worker
+  runs from and rewrote that environment's lock stamp, so the stamp no longer proved the
+  environment matched the lock. Since 2.2.2 it builds a separate environment
+  (`~/.local/share/omarchy-ytmusic/upgraded`, hash-checked lock first) that the launcher uses only
+  while its own stamp matches this plugin version and lock.
 - **The worker's yt-dlp never upgrades by itself.** bin/ytm syncs the uv environment only when the
   dependency block changes, so an unpinned `yt-dlp[default]` stayed at the version of the first
   sync (2026.10.26) while YouTube moved on. yt-dlp 2026.11.23 solves player `b485e332` (it fetches

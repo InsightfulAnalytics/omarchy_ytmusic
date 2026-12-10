@@ -53,6 +53,27 @@ def test_nothing_upgrades_except_the_by_hand_command():
     assert "--default-index https://pypi.org/simple" in block and "--only-binary :all:" in block
 
 
+
+def test_an_upgrade_never_touches_the_locked_environment():
+    block = by_hand_block()
+    assert "uv sync" not in block and ".ytm-deps" not in block and "env_dir" not in block, \
+        "the locked environment and its stamp stay as the lock made them"
+    assert 'UPGRADED="${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-ytmusic/upgraded"' in launcher_lines(), \
+        "a separate environment, outside the plugin directory"
+    assert "uv export --quiet --locked --script" in block and "--require-hashes" in block, \
+        "it starts from the lock's exact versions, checked against its hashes"
+    assert "umask 077" in block and block.index("stamp >") < block.index('mv "$build" "$UPGRADED"'), \
+        "private, and only a finished build is ever used"
+
+
+def test_an_upgrade_runs_only_for_the_plugin_version_it_was_built_for():
+    text = "\n".join(launcher_lines())
+    outside = text.replace(by_hand_block(), "")
+    use = outside.index('exec "$UPGRADED/bin/python" "$SCRIPT" "$@"')
+    guard = outside.rindex("if [[", 0, use)
+    assert '$(cat "$UPGRADED/.ytm-upgrade" 2>/dev/null) == "$deps"' in outside[guard:use]
+    assert 'rm -rf "${UPGRADED:?}"' in outside[use:], "a stale one is deleted: back to the pins"
+
 def test_uv_builds_nothing_reads_no_stray_config_and_downloads_no_python():
     exports = " ".join(line for line in launcher_lines() if line.startswith("export "))
     for setting in ("UV_PYTHON_DOWNLOADS=never", "UV_NO_BUILD=1", "UV_NO_CONFIG=1"):

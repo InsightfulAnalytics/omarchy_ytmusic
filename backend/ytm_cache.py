@@ -16,6 +16,7 @@ Both live in ~/.cache/omarchy-ytmusic (override: YTM_CACHE_DIR), 0700 / 0600.
 import hashlib
 import json
 import os
+import stat
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -41,6 +42,23 @@ def write_private(path, data):
     with os.fdopen(fd, "wb") as f:
         f.write(data)
     os.replace(tmp, path)
+
+
+def read_small(path, limit=4096):
+    """The bytes of a small state file: a regular file only (never a link, a
+    FIFO or a device, which could hang or feed the worker without end) and at
+    most ``limit`` bytes. Raises OSError or ValueError otherwise."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    with os.fdopen(fd, "rb") as f:
+        info = os.fstat(f.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"{path.name} is not a regular file")
+        if info.st_size > limit:
+            raise ValueError(f"{path.name} is larger than {limit} bytes")
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"{path.name} is larger than {limit} bytes")
+    return data
 
 
 def strip_cursors(result):
