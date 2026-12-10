@@ -8,6 +8,12 @@ Root causes of the non-obvious problems hit while building the plugin, so they a
   Secret portal (schema `org.freedesktop.portal.Secret`) are listed to every client but raise
   `ItemNotFoundException` when read by anyone else. yt-dlp's keyring walk stopped at the first one.
   `ytm_auth.browser_keyring_view` skips them. Never delete them: they belong to sandboxed apps.
+- **A browser sign-in goes stale in hours.** Google rotates a session's short-lived cookies
+  (`__Secure-1PSIDTS`, `__Secure-3PSIDTS`, the `*SIDCC` ones) and soon refuses the old values,
+  while SID and SAPISID stay. The browser keeps up as it browses; the copy saved at sign-in
+  doesn't, so the account lookup got a signed-out menu and the panel said the sign-in expired.
+  The worker now copies the browser's current cookies once before marking the session expired
+  (`ytm_auth.renew_from_browser`), only for the same sign-in.
 - **VS Code (Electron) stores its own "Chromium Safe Storage" key.** yt-dlp picks the key by label
   only, so it could take VS Code's key and fail to decrypt Chromium's cookies. The view keeps the
   item whose `application` attribute matches the browser.
@@ -153,9 +159,16 @@ Root causes of the non-obvious problems hit while building the plugin, so they a
   touchpad `QPointingDevice` for the seat (when the compositor has pointer gestures), and
   `primaryPointingDevice()` then hands it to every wheel event, a mouse's included. A
   `WheelHandler` with `acceptedDevices: PointerDevice.Mouse` never fired in the panel, though it
-  passed under qmltestrunner (whose wheel comes from a mouse). `WheelScroll` is a MouseArea over
+  passed under qmltestrunner (whose wheel comes from a mouse). `PanelWheel` is a MouseArea over
   the view instead: a wheel's events have no scroll phase, a touchpad's have ScrollBegin/Update/End,
   and those it passes on to the Flickable with `wheel.accepted = false`.
+
+- **A shell module's type beats a plugin component of the same name.** Omarchy 4.6 added
+  `WheelScroll` (a WheelHandler with `flickable`) to `qs.Ui`. Files that `import qs.Ui` got it in
+  place of `components/WheelScroll.qml`, so `view:` failed ("Cannot assign to non-existent
+  property") and the Queue view, hence the panel, stopped loading. The component is now
+  `PanelWheel`. Name plugin components so they can't collide with `qs.Ui`/`qs.Commons`
+  (`ls /usr/share/omarchy/shell/Ui`), and check the journal after every Omarchy update.
 
 - **Qt refuses duplicate method names in one component.** Two branches that each add
   `function openChooser()` to Panel.qml merge cleanly in git and then stop the whole panel loading

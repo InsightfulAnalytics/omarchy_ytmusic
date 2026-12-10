@@ -69,12 +69,26 @@ def test_resolve_returns_url_and_expiry_and_reuses_one_instance(config_dir, monk
     first = resolver.resolve("abcdefghijk")
     resolver.resolve("bcdefghijkl")
     assert first == {"videoId": "abcdefghijk", "url": "https://g.googlevideo.com/v?expire=1789100000",
-                     "expires": 1789100000, "format": "251", "codec": "opus", "abr": 131.4, "account": False}
+                     "expires": 1789100000, "availableAt": None, "format": "251", "codec": "opus",
+                     "abr": 131.4, "account": False}
     assert len(make.made) == 1, "yt-dlp is created once per worker"
     ydl = make.made[0]
     assert ydl.calls == [("https://www.youtube.com/watch?v=abcdefghijk", False),
                          ("https://www.youtube.com/watch?v=bcdefghijkl", False)]
     assert ydl.opts["format"] == streams.FORMAT and ydl.opts["skip_download"]
+
+
+@pytest.mark.parametrize("selected, expected", [(1789090005, 1789090005), (None, 1789090007)])
+def test_resolve_returns_stream_availability(selected, expected):
+    url = "https://x.googlevideo.com/a?expire=1789100000"
+    info = {"available_at": selected, "requested_formats": [
+        {"url": url, "available_at": 1789090007}, {}, {"available_at": 1789090006},
+    ]}
+    if selected is not None:
+        info["url"] = url
+    worker = ytm.Worker(object(), "none", resolver=streams.Resolver(factory=factory(info=info)))
+    result = worker.handle({"id": 1, "method": "resolve", "params": {"videoId": "v"}})["result"]
+    assert (result["url"], result["availableAt"]) == (url, expected)
 
 
 def test_requested_formats_fallback_and_missing_url():

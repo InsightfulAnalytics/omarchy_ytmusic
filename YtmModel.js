@@ -3485,10 +3485,11 @@ function loudnessGain(loudnessDb) {
 }
 
 // A stream as the shell keeps it (and mpv reads it): { url, expires }, plus
-// `gain` (a number, or null when YouTube gave none) when the worker was asked
-// for the loudness; without that key nobody asked.
+// `availableAt` when known and `gain` (a number, or null when YouTube gave
+// none) when the worker was asked for the loudness.
 function streamEntry(stream) {
   var entry = { url: stream ? stream.url : "", expires: stream ? stream.expires : 0 }
+  if (stream && typeof stream.availableAt === "number" && isFinite(stream.availableAt)) entry.availableAt = stream.availableAt
   // Looked up with the account's cookies: dropped when the account changes.
   if (stream && stream.account === true) entry.account = true
   if (stream && stream.loudnessDb !== undefined) entry.gain = loudnessGain(stream.loudnessDb)

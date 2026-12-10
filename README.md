@@ -31,7 +31,7 @@ YouTube Music in the Omarchy bar, without a browser: a native panel inside
 search and your library, yt-dlp (inside the worker) for the audio streams, and mpv to play them.
 Nothing is downloaded to disk.
 
-Version 2.2.0. Not affiliated with YouTube or Google: it uses the unofficial
+Version 2.2.1. Not affiliated with YouTube or Google: it uses the unofficial
 ytmusicapi and yt-dlp, which can break when YouTube changes something. The
 helper's Python packages, yt-dlp included, are pinned with hashes in
 `backend/ytm.py.lock`: a new yt-dlp arrives with a plugin update
@@ -127,7 +127,7 @@ this plugin, idle                                                     0 MiB
 ## Install
 
 ```bash
-omarchy-pkg-add uv    # mpv, mpv-mpris, yt-dlp (with node) and wl-clipboard already come with Omarchy
+omarchy-pkg-add uv mpv-mpris    # mpv, yt-dlp (with node) and wl-clipboard already come with Omarchy; it dropped mpv-mpris in 4.6
 omarchy plugin add https://github.com/InsightfulAnalytics/omarchy_ytmusic.git --enable
 ```
 
@@ -142,7 +142,8 @@ Then:
 
 - **Sign in** for your playlists, likes, history and Home: Library → **Sign
   in** (or `~/.config/omarchy/plugins/tim.ytmusic/bin/ytm auth`). It copies
-  your YouTube session from Chromium, so be signed in to YouTube there.
+  your YouTube session from Chromium, or from Chrome when Chromium has none,
+  so be signed in to YouTube there.
   Search and playback work without it.
 - **Add a shortcut** in `~/.config/hypr/bindings.lua`. This one takes over
   Omarchy's own Music key:
@@ -177,8 +178,10 @@ Every feature in detail, tab by tab: [docs/FEATURES.md](docs/FEATURES.md).
 ### Signing in
 
 `bin/ytm auth` (or **Sign in** in the Library tab) copies the YouTube session
-from your Chromium profile (`~/.config/chromium/Default`; another one with
-`--from-browser chromium:PROFILE`) straight from the cookie store, never
+from your Chromium profile (`~/.config/chromium/Default`), or from Chrome's
+when Chromium has no YouTube session (another one with
+`--from-browser chromium:PROFILE` or `--from-browser chrome:PROFILE`)
+straight from the cookie store, never
 through the clipboard (Omarchy's clipboard history is saved in plain text).
 The new session is verified before it replaces the old one. If YouTube stops
 accepting it you get one notification (click it to sign in again) and a
@@ -290,7 +293,7 @@ after it closes.
 | "YouTube Music playback keeps failing" | yt-dlp is probably out of date for a YouTube change: first `omarchy plugin update`; if a fixed yt-dlp is out but not yet in a plugin version, `~/.config/omarchy/plugins/tim.ytmusic/bin/ytm upgrade` installs the newest one into the helper's own environment (outside the pinned, reviewed versions until the next plugin update; `bin/ytm upgrade --undo` goes back). Then wait for the helper to restart (3 idle minutes) or run `omarchy restart shell`, then press play (it continues from the song that failed). `mpv --no-video 'https://www.youtube.com/watch?v=…'` shows yt-dlp's own error. |
 | "YouTube is refusing playback for now" | YouTube's bot check: too many requests from this connection (or a shared or VPN address). Waiting is the fix, usually minutes to an hour; for ten minutes the panel looks nothing up in the background. Then press play. Signed in, **Play with your account** (Library's `M` menu) gets past it. When its lookups fail (a YouTube player yt-dlp cannot solve yet), songs play signed out for 30 minutes on their own. |
 | "Can't reach YouTube Music" | No connection. Press play once it's back; the queue is kept. |
-| Sign-in expired (banner, notification) | Make sure you're signed in to YouTube in Chromium, then **Sign in again** (or `bin/ytm auth`). `bin/ytm auth --from-browser chromium:"Profile 1"` picks another profile. |
+| Sign-in expired (banner, notification) | A Chromium sign-in renews itself from Chromium while Chromium stays signed in to the same account. Otherwise make sure you're signed in to YouTube in Chromium, then **Sign in again** (or `bin/ytm auth`). `bin/ytm auth --from-browser chromium:"Profile 1"` picks another profile. |
 | Library, playlist or Home looks stale | It refreshes itself right after showing the cached copy. `rm -rf ~/.cache/omarchy-ytmusic/data` is always safe. |
 | No bar icon | `omarchy plugin list \| grep ytmusic`, `omarchy plugin validate ~/.config/omarchy/plugins/tim.ytmusic`. |
 | Something odd | `omarchy-shell ytmusic status \| jq` (player, worker, auth, last error), `bin/ytm selftest --online`, `journalctl --user -b \| grep ytmusic`. mpv itself runs with `--no-terminal`, so it logs almost nothing. |

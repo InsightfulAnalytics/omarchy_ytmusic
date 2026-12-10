@@ -179,8 +179,9 @@ class Resolver:
             norm.log(f"could not load yt-dlp: {type(exc).__name__}: {exc}")
 
     def resolve(self, video_id, account=None, loudness_from=None, quality=None, cookies=None):
-        """The stream URL; with ``account`` and ``cookies`` (a CookieSet) the
-        lookup signs in with those cookies, else it is anonymous.
+        """The stream URL and when it opens (``availableAt``, Unix seconds or
+        None); with ``account`` and ``cookies`` (a CookieSet) the lookup
+        signs in with those cookies, else it is anonymous.
 
         With ``loudness_from`` (a ytmusicapi client) the reply also
         carries ``loudnessDb``: a number, or None when YouTube gave none or
@@ -193,18 +194,22 @@ class Resolver:
             info = ydl.extract_info(WATCH_URL + video_id, download=False)
         except Exception as exc:  # noqa: BLE001 - yt-dlp raises DownloadError and friends
             raise _error(exc) from exc
+        requested = info.get("requested_formats") or []
         url = info.get("url")
-        if not url:
-            requested = info.get("requested_formats") or []
-            url = requested[0].get("url") if requested else None
+        if not url and requested:
+            url = requested[0].get("url")
         if not url:
             raise StreamError("UPSTREAM", "YouTube returned no playable audio stream")
         if not stream_url_ok(url):
             raise StreamError("UPSTREAM", "YouTube returned a stream from an unexpected place")
+        available_at = info.get("available_at")
+        if available_at is None:
+            available_at = max((f["available_at"] for f in requested if f.get("available_at") is not None), default=None)
         result = {
             "videoId": video_id,
             "url": url,
             "expires": parse_expiry(url),
+            "availableAt": available_at,
             "format": info.get("format_id"),
             "codec": info.get("acodec"),
             "abr": info.get("abr"),

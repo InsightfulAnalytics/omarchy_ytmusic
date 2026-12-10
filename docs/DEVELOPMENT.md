@@ -24,7 +24,7 @@ checks the manifest the way the plugin installer does.
 | `BarWidget.qml` | Bar icon / now-playing, one per monitor; loads and unloads the panel |
 | `Panel.qml` | The dropdown (Omarchy `KeyboardPanel`): now playing + queue, keyboard control |
 | `Store.qml` | Last searches, the Explore page (30 min), recently opened pages (8, 5 min, Moods & genres a day, at most 10,000 items each), the Library chips' lists (5 min, at most 10,000 items each; a list that reaches its cap says so), Home's feed per chip (4 chips, 10 min, at most 40 shelves each), the songs' now contexts (20, 10 min) and lyrics (the 20 last shown, 30 min), swept every minute, shared by all panels and kept across panel unloads |
-| `components/` | `NowPlayingView`, `QueueView` (with the pane chip), `LyricsView`, `RelatedView`, `SearchView`, `LibraryView`, `HomeView`, `ExploreView`, `CollectionView`, `PlaylistPicker`, `PlaylistEditor`, `ItemMenu` (row menu, chooser, key help), `SignInCard`, `ResultList`, `WheelScroll` (the mouse wheel at 150 px a notch, Qt's is 72), `TrackRow`, `CollectionRow`, `CoverArt`, `ConfirmGate`, `ExplicitBadge` |
+| `components/` | `NowPlayingView`, `QueueView` (with the pane chip), `LyricsView`, `RelatedView`, `SearchView`, `LibraryView`, `HomeView`, `ExploreView`, `CollectionView`, `PlaylistPicker`, `PlaylistEditor`, `ItemMenu` (row menu, chooser, key help), `SignInCard`, `ResultList`, `PanelWheel` (the mouse wheel at 150 px a notch, Qt's is 72), `TrackRow`, `CollectionRow`, `CoverArt`, `ConfirmGate`, `ExplicitBadge` |
 | `bin/ytm-mpv` | Starts/stops the detached mpv player (systemd user unit), with `--ytdl=no` (mpv runs no yt-dlp and holds no cookies); `cookies` removes the copy older versions kept |
 | `mpv/ytm-idle.lua` | Quits mpv after it has idled or been paused too long |
 | `mpv/ytm-streams.lua` | Plays the streams the worker resolved (`user-data/ytm/streams`); a track with none holds its load and asks the shell (`user-data/ytm/want`) |
@@ -133,7 +133,7 @@ request for a laned method is answered from disk before it reaches its lane.
 {"id":1,"method":"search","params":{"query":"daft punk","filter":"songs"}}
 {"id":1,"ok":true,"result":{"items":[…]},"ms":612,"http":1}
 {"id":1,"ok":false,"error":{"code":"AUTH_EXPIRED","message":"…","retryable":false},"ms":120,"http":1}
-{"event":"ready","protocol":1,"version":"2.2.0","ytmusicapi":"1.12.2","auth":"ok","mutates":["addToPlaylist",…]}
+{"event":"ready","protocol":1,"version":"2.2.1","ytmusicapi":"1.12.2","auth":"ok","mutates":["addToPlaylist",…]}
 ```
 
 Methods: `ping`, `hello`, `reloadAuth`, `verifyAuth`, `configure`, `search`,
@@ -774,7 +774,14 @@ minutes), `UPSTREAM` (unexpected response; ytmusicapi may need an update),
 
 An expired session doesn't fail cleanly at YouTube (the library just comes
 back empty), so the worker checks the account once before the first library
-call and reports `AUTH_EXPIRED` if that lookup fails.
+call and reports `AUTH_EXPIRED` if that lookup fails. A session signed in
+from a browser goes stale within hours, because Google rotates its
+short-lived cookies (`*PSIDTS`, `*SIDCC`) as the browser browses. Before
+marking it expired, the worker copies the browser's current cookies into
+`browser.json` and `cookies.txt` once, if the browser still holds the same
+sign-in (same session tag), and checks again
+(`ytm_auth.renew_from_browser`). The identity, the account choice and the
+cache stay.
 
 ## Platform facts
 
@@ -835,10 +842,13 @@ What the shell, mpv and YouTube were found to do, which the design relies on:
   per-track yt-dlp) and the service keeps them in mpv's
   `user-data/ytm/streams`. `mpv/ytm-streams.lua` swaps a fresh one in at
   `on_load` while the playlist keeps the youtube.com URL (so `path`, MPRIS
-  cover art and the videoId mapping stay intact). The next queue entry is
-  resolved 1.5 s after each track starts. If a stored URL fails (expired,
-  network changed), the script drops it, reports it in `user-data/ytm/stale`
-  and reloads the entry once, which asks for a fresh one.
+  cover art and the videoId mapping stay intact). If yt-dlp reports a future
+  `availableAt` in Unix seconds, the hook waits on a timer before opening
+  the URL. Streams that are already available play without a wait.
+  The next queue entry is resolved 1.5 s after each track starts. If a
+  stored URL fails (expired, network changed), the script drops it, reports
+  it in `user-data/ytm/stale` and reloads the entry once, which asks for a
+  fresh one.
 - **No yt-dlp under mpv (2026-11-19).** mpv's ytdl hook ran `yt-dlp ... --
   <watch URL>` for any track without a fresh stream, so the video id (and,
   after a failed stream, the signed URL) sat on a command line every local

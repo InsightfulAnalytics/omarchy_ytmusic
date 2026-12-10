@@ -8,17 +8,25 @@ import QtQuick
 //
 // A MouseArea, not a WheelHandler: on Wayland, Qt gives every scroll the
 // seat's one pointing device, a TouchPad, so a WheelHandler for mice gets
-// none, and one for touchpads would also take the touchpad's scrolling,
-// which it cannot hand back. Here a touchpad's scroll (it comes in
-// ScrollBegin/Update/End phases; a wheel's has none) is passed on to the
-// Flickable, which keeps its own pixel scrolling and flick.
+// none, and one for touchpads would also take the touchpad's scrolling.
+// Here a wheel's notch (no scroll phase) eases `step` px; a touchpad's
+// scroll (ScrollBegin/Update/End phases) moves with the finger, scaled by
+// touchpadFactor because Hyprland gives layer surfaces only the global
+// touchpad factor.
 MouseArea {
   id: area
 
   required property Flickable view
   property real step: 150
 
-  // After each notch that moved the view (LyricsView counts it as a scroll
+  // Hyprland ignores per-window scroll rules for layer surfaces, so this panel
+  // always scrolls at the global touchpad factor (0.4 on Omarchy). The shell's
+  // own panels scale the touchpad's pixel delta for the same reason, by
+  // Style.touchpadScrollFactor (3.0 in Omarchy 4.6.0): the same number here
+  // scrolls these lists as fast as the shell's own.
+  property real touchpadFactor: 3.0
+
+  // After each scroll that moved the view (LyricsView counts it as a scroll
   // by hand).
   signal scrolled()
 
@@ -36,9 +44,27 @@ MouseArea {
     return view.originY + Math.max(0, view.contentHeight - view.height)
   }
 
-  onWheel: function(wheel) {
+  onWheel: function(wheel) { area.handleWheel(wheel) }
+
+  function handleWheel(wheel) {
     var notches = wheel.angleDelta.y / 120
-    if (wheel.phase !== Qt.NoScrollPhase || notches === 0 || !view.interactive) {
+
+    if (wheel.phase !== Qt.NoScrollPhase) {
+      // Touchpad (or anything that scrolls in phases): follow the finger,
+      // scaled past Hyprland's global factor.
+      var dy = wheel.pixelDelta ? wheel.pixelDelta.y : 0
+      if (dy === 0 || !view.interactive) {
+        wheel.accepted = false
+        return
+      }
+      settle.stop()
+      view.contentY = Math.max(view.originY, Math.min(view.contentY - dy * touchpadFactor, lastY()))
+      wheel.accepted = true
+      scrolled()
+      return
+    }
+
+    if (notches === 0 || !view.interactive) {
       wheel.accepted = false
       return
     }

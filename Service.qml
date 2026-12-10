@@ -4029,8 +4029,9 @@ Item {
   }
 
   // ---- required tools ------------------------------------------------------------
-  // Omarchy ships mpv, mpv-mpris, yt-dlp and wl-clipboard (wl-copy, for
-  // Copy link); uv (runs the ytmusicapi helper) usually has to be added.
+  // Omarchy ships mpv, yt-dlp and wl-clipboard (wl-copy, for Copy link);
+  // uv (runs the ytmusicapi helper) and mpv-mpris (media keys; Omarchy 4.6
+  // dropped it) usually have to be added.
   // yt-dlp solves YouTube's JavaScript challenge with deno or node
   // ("deno|node": either will do; Omarchy's yt-dlp brings node, and the
   // banner names the first when both are missing). Checked at start and
