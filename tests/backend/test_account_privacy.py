@@ -82,6 +82,26 @@ def test_a_sign_in_from_the_command_line_refreshes_mpvs_copy(monkeypatch, capsys
     assert [ytm.MPV_SCRIPT, "cookies"] not in runs.commands, "a failed sign-in changed no session"
 
 
+
+def test_a_sign_in_falls_back_to_chrome_only_where_chrome_is(monkeypatch, tmp_path):
+    monkeypatch.setattr(ytm.subprocess, "run", Runs())
+    tried = []
+
+    def chromium_signed_out(browser, *args):
+        tried.append(browser)
+        if browser == "chromium":
+            raise auth.AuthError("that profile is not signed in to YouTube")
+        return {"name": "", "handle": ""}
+
+    monkeypatch.setattr(auth, "import_from_browser", chromium_signed_out)
+    monkeypatch.setattr(auth, "CHROME_CONFIG", tmp_path / "google-chrome")
+    assert ytm.main(["auth"]) == 1 and tried == ["chromium"], "no Chrome: Chromium's error stands"
+    (tmp_path / "google-chrome").mkdir()
+    tried.clear()
+    assert ytm.main(["auth"]) == 0 and tried == ["chromium", "chrome"]
+    tried.clear()
+    assert ytm.main(["auth", "--from-browser", "chromium"]) == 1 and tried == ["chromium"], "a named browser never falls back"
+
 # ---- search as you type is signed out --------------------------------------------------
 
 

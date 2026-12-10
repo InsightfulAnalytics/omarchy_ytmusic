@@ -32,6 +32,9 @@ import ytm_normalize as norm
 CHROMIUM_PROFILES = (
     Path.home() / ".config/chromium/Default",
 )
+# Google Chrome's config dir: `bin/ytm auth` tries Chrome when Chromium has no
+# YouTube session, but only where Chrome is installed.
+CHROME_CONFIG = Path.home() / ".config/google-chrome"
 SESSION_FILES = ("browser.json", "cookies.txt", "account.json")
 REQUIRED_COOKIE = "__Secure-3PAPISID"
 IDENTITY_FILE = "identity.json"

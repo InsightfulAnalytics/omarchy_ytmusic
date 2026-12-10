@@ -142,7 +142,8 @@ Then:
 
 - **Sign in** for your playlists, likes, history and Home: Library → **Sign
   in** (or `~/.config/omarchy/plugins/tim.ytmusic/bin/ytm auth`). It copies
-  your YouTube session from Chromium, so be signed in to YouTube there.
+  your YouTube session from Chromium, or from Chrome when Chromium has none,
+  so be signed in to YouTube there.
   Search and playback work without it.
 - **Add a shortcut** in `~/.config/hypr/bindings.lua`. This one takes over
   Omarchy's own Music key:
@@ -177,8 +178,10 @@ Every feature in detail, tab by tab: [docs/FEATURES.md](docs/FEATURES.md).
 ### Signing in
 
 `bin/ytm auth` (or **Sign in** in the Library tab) copies the YouTube session
-from your Chromium profile (`~/.config/chromium/Default`; another one with
-`--from-browser chromium:PROFILE`) straight from the cookie store, never
+from your Chromium profile (`~/.config/chromium/Default`), or from Chrome's
+when Chromium has no YouTube session (another one with
+`--from-browser chromium:PROFILE` or `--from-browser chrome:PROFILE`)
+straight from the cookie store, never
 through the clipboard (Omarchy's clipboard history is saved in plain text).
 The new session is verified before it replaces the old one. If YouTube stops
 accepting it you get one notification (click it to sign in again) and a
