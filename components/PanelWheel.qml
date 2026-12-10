@@ -21,11 +21,10 @@ MouseArea {
 
   // Hyprland ignores per-window scroll rules for layer surfaces, so this panel
   // always scrolls at the global touchpad factor (0.4 on Omarchy). The shell's
-  // own panels scale the touchpad's pixel delta for the same reason
-  // (Style.touchpadScrollFactor = 3.0). 12.5 is 5.0 / 0.4: the 5.0 this
-  // desktop sets for Qt apps via o.window(..., { scroll_touchpad = 5.0 }), so
-  // a list here moves as fast as it does in Write. Tune this one number.
-  property real touchpadFactor: 12.5
+  // own panels scale the touchpad's pixel delta for the same reason, by
+  // Style.touchpadScrollFactor (3.0 in Omarchy 4.6.0): the same number here
+  // scrolls these lists as fast as the shell's own.
+  property real touchpadFactor: 3.0
 
   // After each scroll that moved the view (LyricsView counts it as a scroll
   // by hand).

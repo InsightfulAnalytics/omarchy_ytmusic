@@ -58,7 +58,7 @@ Item {
     function test_touchpadScalesPixelDelta() {
       doubled.contentY = 0
       doubledWheel.handleWheel({ phase: Qt.ScrollUpdate, pixelDelta: Qt.point(0, -10), angleDelta: Qt.point(0, 0), accepted: false })
-      fuzzyCompare(doubled.contentY, 125, 0.5)
+      fuzzyCompare(doubled.contentY, 30, 0.5)
     }
 
     function test_touchpadStopsAtTop() {
