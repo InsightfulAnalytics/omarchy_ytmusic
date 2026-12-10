@@ -1,5 +1,5 @@
 -- Play the stream URLs the shell resolved through the worker
--- (user-data/ytm/streams: videoId -> { url, expires }). The playlist keeps
+-- (user-data/ytm/streams: videoId -> { url, expires, availableAt }). The playlist keeps
 -- the youtube.com URL, so `path`, cover art over MPRIS and the shell's
 -- videoId mapping stay intact.
 --
@@ -8,9 +8,9 @@
 -- account can read, and would need a copy of the session's cookies. When a
 -- track loads without a fresh stream, this script holds the load (a deferred
 -- on_load hook), asks the shell for one (user-data/ytm/want: { id, n }) and
--- goes on once the stream arrives, or fails the load when the shell answers
--- that there is none (user-data/ytm/unavailable), after WAIT_SECS, or when
--- playback is stopped meanwhile (a skip).
+-- goes on once the stream arrives and is available, or fails the load when
+-- the shell answers that there is none (user-data/ytm/unavailable), after
+-- WAIT_SECS without a stream, or when playback is stopped meanwhile (a skip).
 --
 -- A pre-resolved URL can go bad (expired after a suspend, network changed):
 -- the stream is dropped, reported in user-data/ytm/stale for the shell, and
@@ -25,7 +25,7 @@ local retried = {}    -- videoId -> true: each gets one retry
 -- end-file may use it; anything else (the shell stopped playback, you skipped)
 -- drops it, or a later, unrelated failure would restart an old position.
 local retry = nil
--- { id, hook, timer }: the load held while the shell resolves its stream.
+-- { id, hook, timer, requested }: the load held until its stream is available.
 local waiting = nil
 local asked = 0
 
@@ -52,7 +52,7 @@ local function fresh(id)
   local stream = streams()[id]
   if type(stream) ~= "table" or not stream_url_ok(stream.url) then return nil end
   if (tonumber(stream.expires) or 0) < os.time() + 60 then return nil end
-  return stream.url
+  return stream
 end
 
 local function mark_stale(id)
@@ -75,7 +75,7 @@ local function finish(url)
   local held = waiting
   if not held then return end
   waiting = nil
-  held.timer:kill()
+  if held.timer then held.timer:kill() end
   if url then
     play(held.id, url)
   else
@@ -84,27 +84,37 @@ local function finish(url)
   held.hook:cont()
 end
 
+local function check_stream()
+  local held = waiting
+  if not held then return end
+  local stream = fresh(held.id)
+  local delay = stream and (tonumber(stream.availableAt) or 0) - os.time()
+  if delay and delay <= 0 then return finish(stream.url) end
+  if not stream and held.requested then return end
+
+  if held.timer then held.timer:kill() end
+  held.requested = not stream
+  if stream then
+    -- Recheck the stream map on wake-up: the shell can replace or drop it
+    -- while we wait, for example after an account or quality change.
+    held.timer = mp.add_timeout(delay, check_stream)
+  else
+    held.timer = mp.add_timeout(WAIT_SECS, function() finish(nil) end)
+    asked = asked + 1
+    mp.set_property_native("user-data/ytm/want", { id = held.id, n = asked })
+  end
+end
+
 mp.add_hook("on_load", 5, function(hook)
   local id = video_id(mp.get_property("stream-open-filename", ""))
   if not id then return end
-  local url = fresh(id)
-  if url then
-    play(id, url)
-    return
-  end
   finish(nil) -- a load still held (cannot happen; never leave one hanging)
   hook:defer()
-  asked = asked + 1
-  waiting = { id = id, hook = hook, timer = mp.add_timeout(WAIT_SECS, function() finish(nil) end) }
-  mp.set_property_native("user-data/ytm/want", { id = id, n = asked })
+  waiting = { id = id, hook = hook }
+  check_stream()
 end)
 
-mp.observe_property("user-data/ytm/streams", "native", function()
-  if waiting then
-    local url = fresh(waiting.id)
-    if url then finish(url) end
-  end
-end)
+mp.observe_property("user-data/ytm/streams", "native", check_stream)
 
 mp.observe_property("user-data/ytm/unavailable", "native", function(_, value)
   if waiting and type(value) == "table" and value.id == waiting.id then finish(nil) end
