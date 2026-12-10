@@ -1090,8 +1090,9 @@ def cmd_auth(args):
                 account = auth.import_from_browser(browser, profile or None, args.authuser, args.keyring)
             except auth.AuthError:
                 # Omarchy ships Chrome as its browser, and a fresh Chromium
-                # profile is there but signed out: the default path falls back.
-                if args.from_browser:
+                # profile is there but signed out: the default path falls back,
+                # where Chrome is installed (else Chromium's error stands).
+                if args.from_browser or not auth.CHROME_CONFIG.is_dir():
                     raise
                 account = auth.import_from_browser("chrome", None, args.authuser, args.keyring)
     except auth.AuthError as exc:
