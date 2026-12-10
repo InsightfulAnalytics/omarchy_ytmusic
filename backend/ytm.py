@@ -1080,7 +1080,14 @@ def cmd_auth(args):
             account = auth.import_from_headers(raw)
         else:
             browser, _, profile = (args.from_browser or "chromium").partition(":")
-            account = auth.import_from_browser(browser, profile or None, args.authuser, args.keyring)
+            try:
+                account = auth.import_from_browser(browser, profile or None, args.authuser, args.keyring)
+            except auth.AuthError:
+                # Omarchy ships Chrome as its browser, and a fresh Chromium
+                # profile is there but signed out: the default path falls back.
+                if args.from_browser:
+                    raise
+                account = auth.import_from_browser("chrome", None, args.authuser, args.keyring)
     except auth.AuthError as exc:
         print(f"Sign-in failed: {exc}", file=sys.stderr)
         return 1
@@ -1238,9 +1245,9 @@ def main(argv=None):
     p.add_argument("method", choices=sorted(METHODS))
     p.add_argument("params", nargs="?", default="{}", help="JSON object, or - to read it from stdin (for tokens)")
     p.add_argument("--reply", action="store_true", help="print the whole reply (cached, age, http, ms)")
-    p = sub.add_parser("auth", help="sign in (default: import from a Chromium profile)")
+    p = sub.add_parser("auth", help="sign in (default: import from Chromium, then Chrome)")
     source = p.add_mutually_exclusive_group()
-    source.add_argument("--from-browser", metavar="BROWSER[:PROFILE]", help="default chromium, auto-detected profile")
+    source.add_argument("--from-browser", metavar="BROWSER[:PROFILE]", help="default chromium, then chrome; auto-detected profile")
     source.add_argument("--paste", action="store_true", help="read request headers from stdin")
     source.add_argument("--clipboard", action="store_true", help="read request headers from the clipboard")
     p.add_argument("--authuser", type=int, default=0, help="Google account index when signed in to several")
