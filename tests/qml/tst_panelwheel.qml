@@ -31,7 +31,7 @@ Item {
   Rows {
     id: doubled
     x: 150
-    PanelWheel { view: doubled }
+    PanelWheel { id: doubledWheel; view: doubled }
   }
 
   TestCase {
@@ -51,6 +51,20 @@ Item {
       var ours = notch(doubled)
       fuzzyCompare(qt, 72, 2)
       fuzzyCompare(ours, 150, 2)
+    }
+
+    // A touchpad scroll arrives in phases with a pixel delta; Hyprland scales
+    // layer surfaces by the global factor only, so the panel scales it too.
+    function test_touchpadScalesPixelDelta() {
+      doubled.contentY = 0
+      doubledWheel.handleWheel({ phase: Qt.ScrollUpdate, pixelDelta: Qt.point(0, -10), angleDelta: Qt.point(0, 0), accepted: false })
+      fuzzyCompare(doubled.contentY, 125, 0.5)
+    }
+
+    function test_touchpadStopsAtTop() {
+      doubled.contentY = 0
+      doubledWheel.handleWheel({ phase: Qt.ScrollUpdate, pixelDelta: Qt.point(0, 100), angleDelta: Qt.point(0, 0), accepted: false })
+      compare(doubled.contentY, 0)
     }
 
     function test_clicksReachTheRows() {
