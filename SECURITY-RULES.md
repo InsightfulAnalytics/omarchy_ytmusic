@@ -11,7 +11,10 @@ Why: the helper holds your YouTube session; code nobody reviewed must never star
 Nothing upgrades by itself. Packages are pinned with hashes in `backend/ytm.py.lock`, none
 younger than a week when locked, all from PyPI; nothing is built from source, no stray uv
 config steers an install, and uv never downloads a Python. Only `bin/ytm upgrade`, typed by
-the user, leaves the lock, says so, and lasts until `--undo` or the next plugin version.
+the user, leaves the lock, and says so. It never changes the locked environment or its stamp:
+it builds a separate one (the lock's versions, checked against its hashes, plus the newest
+yt-dlp), which the helper runs only for the plugin version and lock it was built for, until
+`--undo` or the next plugin version deletes it.
 Enforced by: `tests/backend/test_dependencies.py`
 
 ## 2. No private text on a command line

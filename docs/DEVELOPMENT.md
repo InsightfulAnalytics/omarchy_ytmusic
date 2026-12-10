@@ -54,7 +54,7 @@ checks the manifest the way the plugin installer does.
 | `backend/ytm_cache.py` | Response cache (schema-prefixed, cursor-free) and cover thumbnails |
 | `backend/ytm_streams.py` | Stream URLs through in-process yt-dlp (signed out, or with the account) at the audio quality set, with YouTube's loudness for levelling |
 | `backend/ytm.py.lock` | The helper's pinned packages with hashes (`uv lock --script backend/ytm.py`); bump it as in Development notes |
-| `bin/ytm` | CLI wrapper (`uv run --locked --script backend/ytm.py`, no bytecode, no Python downloads); syncs the environment to the lock when the dependency block or lock changes (`bin/ytm upgrade`: newest yt-dlp by hand, `--undo`: back to the lock) |
+| `bin/ytm` | CLI wrapper (`uv run --locked --script backend/ytm.py`, no bytecode, no Python downloads); syncs the environment to the lock when the dependency block or lock changes (`bin/ytm upgrade`: newest yt-dlp by hand, in a separate environment under `~/.local/share/omarchy-ytmusic/upgraded` that the launcher uses only for the plugin version and lock it was built for; `--undo` deletes it) |
 | `scripts/test.sh` | Fixture secrets check + node + QML (`tests/qml`, offscreen) + pytest, without caches |
 | `scripts/mem.sh` | PSS report: shell, mpv unit, worker |
 | `tests/` | Backend tests and anonymous recorded fixtures |
@@ -75,7 +75,7 @@ scripts/mem.sh
 bin/ytm auth                      # sign in: import the session from a Chromium profile
 bin/ytm auth --paste              # fallback: paste request headers of a /browse call
 bin/ytm whoami | logout
-bin/ytm upgrade [--undo]          # newest yt-dlp and solver by hand, outside the lock; --undo: back to it
+bin/ytm upgrade [--undo]          # newest yt-dlp and solver by hand, in a separate env; --undo: back to the lock
 bin/ytm search daft punk --filter songs
 bin/ytm call search '{"query": "song exploder"}'                                    # All: top result, groups in served order
 bin/ytm call search '{"query": "radiohead", "filter": "songs", "cursor": "c...."}'  # the next page of a filtered search
@@ -133,7 +133,7 @@ request for a laned method is answered from disk before it reaches its lane.
 {"id":1,"method":"search","params":{"query":"daft punk","filter":"songs"}}
 {"id":1,"ok":true,"result":{"items":[…]},"ms":612,"http":1}
 {"id":1,"ok":false,"error":{"code":"AUTH_EXPIRED","message":"…","retryable":false},"ms":120,"http":1}
-{"event":"ready","protocol":1,"version":"2.2.1","ytmusicapi":"1.12.2","auth":"ok","mutates":["addToPlaylist",…]}
+{"event":"ready","protocol":1,"version":"2.2.2","ytmusicapi":"1.12.2","auth":"ok","mutates":["addToPlaylist",…]}
 ```
 
 Methods: `ping`, `hello`, `reloadAuth`, `verifyAuth`, `configure`, `search`,

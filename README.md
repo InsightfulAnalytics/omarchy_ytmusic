@@ -31,7 +31,7 @@ YouTube Music in the Omarchy bar, without a browser: a native panel inside
 search and your library, yt-dlp (inside the worker) for the audio streams, and mpv to play them.
 Nothing is downloaded to disk.
 
-Version 2.2.1. Not affiliated with YouTube or Google: it uses the unofficial
+Version 2.2.2. Not affiliated with YouTube or Google: it uses the unofficial
 ytmusicapi and yt-dlp, which can break when YouTube changes something. The
 helper's Python packages, yt-dlp included, are pinned with hashes in
 `backend/ytm.py.lock`: a new yt-dlp arrives with a plugin update
@@ -283,14 +283,17 @@ after it closes.
   nothing is built from source, no uv config from the current directory is
   read, and uv never downloads a Python. Newer
   packages come only with a new plugin version, or when you run
-  `bin/ytm upgrade` yourself (newest yt-dlp and yt-dlp-ejs from PyPI, kept
-  until the next plugin version or `bin/ytm upgrade --undo`).
+  `bin/ytm upgrade` yourself: it builds a separate environment in
+  `~/.local/share/omarchy-ytmusic/upgraded` (the locked versions, checked
+  against the lock's hashes, plus the newest yt-dlp and yt-dlp-ejs from
+  PyPI) and never changes the pinned one. The helper uses it until the next
+  plugin version or `bin/ytm upgrade --undo`, which delete it.
 
 ## Troubleshooting
 
 | Symptom | What to do |
 |---|---|
-| "YouTube Music playback keeps failing" | yt-dlp is probably out of date for a YouTube change: first `omarchy plugin update`; if a fixed yt-dlp is out but not yet in a plugin version, `~/.config/omarchy/plugins/tim.ytmusic/bin/ytm upgrade` installs the newest one into the helper's own environment (outside the pinned, reviewed versions until the next plugin update; `bin/ytm upgrade --undo` goes back). Then wait for the helper to restart (3 idle minutes) or run `omarchy restart shell`, then press play (it continues from the song that failed). `mpv --no-video 'https://www.youtube.com/watch?v=…'` shows yt-dlp's own error. |
+| "YouTube Music playback keeps failing" | yt-dlp is probably out of date for a YouTube change: first `omarchy plugin update`; if a fixed yt-dlp is out but not yet in a plugin version, `~/.config/omarchy/plugins/tim.ytmusic/bin/ytm upgrade` builds a separate environment with the newest one, which the helper uses until the next plugin update (outside the pinned, reviewed versions; the pinned environment stays as it is, and `bin/ytm upgrade --undo` goes back). Then wait for the helper to restart (3 idle minutes) or run `omarchy restart shell`, then press play (it continues from the song that failed). `mpv --no-video 'https://www.youtube.com/watch?v=…'` shows yt-dlp's own error. |
 | "YouTube is refusing playback for now" | YouTube's bot check: too many requests from this connection (or a shared or VPN address). Waiting is the fix, usually minutes to an hour; for ten minutes the panel looks nothing up in the background. Then press play. Signed in, **Play with your account** (Library's `M` menu) gets past it. When its lookups fail (a YouTube player yt-dlp cannot solve yet), songs play signed out for 30 minutes on their own. |
 | "Can't reach YouTube Music" | No connection. Press play once it's back; the queue is kept. |
 | Sign-in expired (banner, notification) | A Chromium sign-in renews itself from Chromium while Chromium stays signed in to the same account. Otherwise make sure you're signed in to YouTube in Chromium, then **Sign in again** (or `bin/ytm auth`). `bin/ytm auth --from-browser chromium:"Profile 1"` picks another profile. |

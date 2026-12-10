@@ -83,7 +83,7 @@ from ytm_proto import (  # noqa: E402, F401 - re-exported for tests and tools
 )
 
 PROTOCOL = 1
-VERSION = "2.2.1"
+VERSION = "2.2.2"
 # Search and suggestions live in ytm_search; the CLI offers its filters.
 SEARCH_FILTERS = search.FILTERS
 RATINGS = ("LIKE", "DISLIKE", "INDIFFERENT")
@@ -567,9 +567,15 @@ class Worker:
     def note_account_streams_failed(self, tag):
         """Skip the account's lookups for ACCOUNT_RETRY_SECS, in this worker
         and the next ones while the session is the same. ``tag`` is the
-        session the failed lookup used, not one a sign-in loaded since."""
+        session the failed lookup used: when a sign-in loaded another session
+        while the lookup ran, nothing is noted, so the new session gets its
+        own try."""
         now = time.time()
-        self.account_streams_failed = now
+        with self.swap_lock:
+            if tag is None or self.cookies is None or self.cookies.tag != tag:
+                norm.log("account lookup failed for a session that is gone; not skipping the new one")
+                return
+            self.account_streams_failed = now
         try:
             caches.private_dir(caches.cache_root())
             caches.write_private(account_failure_path(), json.dumps({"at": now, "session": tag}).encode())
@@ -581,7 +587,7 @@ class Worker:
         was within ACCOUNT_RETRY_SECS; else None (another session gets its own
         try)."""
         try:
-            data = json.loads(account_failure_path().read_text())
+            data = json.loads(caches.read_small(account_failure_path()))
         except (OSError, ValueError):
             return None
         at = data.get("at") if isinstance(data, dict) else None

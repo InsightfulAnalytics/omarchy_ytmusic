@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "tim.ytmusic",
   "name": "YouTube Music",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "author": "Tim",
   "description": "YouTube Music in a native bar panel, with everything the web app offers: search, library and playlist editing, Home, Explore, podcasts and lyrics. ytmusicapi and mpv, no browser.",
   "kinds": [

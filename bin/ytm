@@ -37,36 +37,53 @@ MANIFEST="$ROOT/manifest.json"
 # dependency block and lock it was synced for, and a different one syncs it
 # first (uv's output to stderr: stdout is the worker's protocol). Without
 # uv's environment, or when the sync fails, `uv run` builds it.
+# The stamp covers the plugin version too, so every plugin update syncs
+# back to its lock, even one that leaves the lock as it was.
 #
 # `ytm upgrade` is the one way to newer yt-dlp before a plugin update: the
 # user runs it by hand, it says that it leaves the pinned versions, and it
-# lasts until `ytm upgrade --undo` or the next plugin version's lock.
-# The stamp covers the plugin version too, so every plugin update syncs
-# back to its lock, even one that leaves the lock as it was.
+# never touches the locked environment. It builds a separate one outside the
+# plugin directory: the lock's exact versions, checked against the lock's
+# hashes, then the newest yt-dlp and yt-dlp-ejs. The helper runs from that
+# one only while it was built for this plugin version and lock (its stamp);
+# `ytm upgrade --undo` deletes it, and so does the first start after a
+# plugin update.
 stamp() { { sed -n '/^# \/\/\/ script$/,/^# \/\/\/$/p' "$SCRIPT"; cat "$LOCK"; grep '"version"' "$MANIFEST"; } | sha256sum | cut -c1-16; }
+UPGRADED="${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-ytmusic/upgraded"
 if [[ ${1-} == upgrade ]]; then
-  uv sync --quiet --locked --script "$SCRIPT" >&2
-  python=$(uv python find --script "$SCRIPT")
-  env_dir=${python%/bin/python*}
+  rm -rf "${UPGRADED:?}" "${UPGRADED:?}.new"
   if [[ ${2-} == --undo ]]; then
     echo "Back to the pinned versions this plugin version was reviewed with."
-  else
-    echo "This installs the newest yt-dlp and yt-dlp-ejs from PyPI, which the plugin's review has not covered."
-    echo "They stay until the next plugin version or \`ytm upgrade --undo\`."
-    uv pip install --quiet --python "$python" --default-index https://pypi.org/simple --only-binary :all: \
-      --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs 'yt-dlp[default]' >&2
+    exit 0
   fi
-  stamp > "$env_dir/.ytm-deps"
-  rm -f "$env_dir/.ytm-ytdlp-checked"
-  exec "$python" -I -c 'import importlib.metadata as m; print("yt-dlp", m.version("yt-dlp"), "| yt-dlp-ejs", m.version("yt-dlp-ejs")); print("The worker uses it from its next start (it stops after 3 idle minutes).")'
+  echo "This installs the newest yt-dlp and yt-dlp-ejs from PyPI, which the plugin's review has not covered."
+  echo "They stay until the next plugin version or \`ytm upgrade --undo\`; the pinned environment is left as it is."
+  umask 077
+  mkdir -p "${UPGRADED%/*}"
+  build="$UPGRADED.new"
+  requires=$(sed -n 's/^# requires-python = "\(.*\)"$/\1/p' "$SCRIPT")
+  uv venv --quiet --python "${requires:->=3.12}" "$build" >&2
+  uv export --quiet --locked --script "$SCRIPT" --format requirements-txt --no-header > "$build/locked.txt"
+  uv pip install --quiet --python "$build/bin/python" --default-index https://pypi.org/simple --only-binary :all: \
+    --require-hashes -r "$build/locked.txt" >&2
+  uv pip install --quiet --python "$build/bin/python" --default-index https://pypi.org/simple --only-binary :all: \
+    --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs 'yt-dlp[default]' >&2
+  stamp > "$build/.ytm-upgrade"
+  mv "$build" "$UPGRADED"
+  exec "$UPGRADED/bin/python" -I -c 'import importlib.metadata as m; print("yt-dlp", m.version("yt-dlp"), "| yt-dlp-ejs", m.version("yt-dlp-ejs")); print("The worker uses it from its next start (it stops after 3 idle minutes).")'
+fi
+deps=$(stamp)
+if [[ -e $UPGRADED ]]; then
+  if [[ -x $UPGRADED/bin/python && $(cat "$UPGRADED/.ytm-upgrade" 2>/dev/null) == "$deps" ]]; then
+    exec "$UPGRADED/bin/python" "$SCRIPT" "$@"
+  fi
+  rm -rf "${UPGRADED:?}"  # built for another plugin version or lock: back to the pins
 fi
 python=$(uv python find --script "$SCRIPT" 2>/dev/null || true)
 if [[ $python == */environments-v2/* && -x $python ]]; then
   env_dir=${python%/bin/python*}
-  deps=$(stamp)
   if [[ $(cat "$env_dir/.ytm-deps" 2>/dev/null) == "$deps" ]] \
-    || { uv sync --quiet --locked --script "$SCRIPT" >&2 && printf '%s\n' "$deps" > "$env_dir/.ytm-deps" \
-         && rm -f "$env_dir/.ytm-ytdlp-checked"; }; then
+    || { uv sync --quiet --locked --script "$SCRIPT" >&2 && printf '%s\n' "$deps" > "$env_dir/.ytm-deps"; }; then
     exec "$python" "$SCRIPT" "$@"
   fi
 fi
