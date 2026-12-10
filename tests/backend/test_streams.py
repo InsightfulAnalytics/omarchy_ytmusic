@@ -481,6 +481,15 @@ def test_mpv_runs_no_ytdlp_and_gets_no_cookies():
     assert "subprocess" not in code and "yt-dlp" not in code, "the stream script starts no process"
 
 
+def test_mpv_checks_tls_certificates():
+    """mpv's own default is not to check them (SECURITY-RULES.md, rule 4)."""
+    from conftest import ROOT
+
+    player = (ROOT / "bin" / "ytm-mpv").read_text()
+    args = player[player.index("local -a args=("):player.index('exec mpv "${args[@]}"')]
+    assert "--tls-verify=yes" in args and "--tls-verify=no" not in player
+
+
 def test_each_quality_has_its_own_instance_and_format(config_dir, monkeypatch):
     monkeypatch.delenv("YTM_STREAM_WITH_ACCOUNT", raising=False)
     make = factory(info={"url": "https://x.googlevideo.com/a?expire=5", "format_id": "249", "abr": 50.1})
